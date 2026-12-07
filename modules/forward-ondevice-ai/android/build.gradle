@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.forwardondeviceai'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.forwardondeviceai"
+  defaultConfig {
+    // ML Kit GenAI needs Android 8.0 (API 26). See modules/forward-ondevice-ai/README.md.
+    minSdkVersion 26
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // Gemini Nano through Android AICore. Runs on the phone only; no cloud calls.
+  implementation 'com.google.mlkit:genai-prompt:1.0.0-beta5'
+}

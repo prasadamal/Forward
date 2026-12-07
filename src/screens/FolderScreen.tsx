@@ -16,6 +16,7 @@ import { AddSheet } from '../ui/AddSheet';
 import { toast } from '../ui/Toast';
 import { folderListText } from '../share/folderList';
 import { withAutoLockSuspended } from '../security/autoLock';
+import { shareMemoryFile } from '../memory/shareOut';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'Folder'>;
@@ -118,10 +119,24 @@ export default function FolderScreen() {
     }
   };
 
+  const exportMemory = async () => {
+    if (!folder) return;
+    try {
+      const pack = await shareMemoryFile(items, { tree, scope: pathLabel(tree, folder.id) });
+      if (!pack) {
+        Alert.alert('Nothing to export yet', 'Cards, passwords and hidden items never go into an AI memory file.');
+      }
+    } catch (e) {
+      Alert.alert('Could not create the file', e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const folderMenu = () => {
     if (!folder) return;
     const actions: { label: string; destructive?: boolean; run: () => void }[] = [
+      { label: 'Ask an AI about this folder', run: () => nav.navigate('AskAI', { folderId: folder.id }) },
       { label: 'Share as a list', run: () => void shareAsList() },
+      { label: 'Export as AI memory file', run: () => void exportMemory() },
       { label: 'Edit folder', run: () => nav.navigate('FolderEdit', { folderId: folder.id }) },
       { label: 'New folder inside', run: () => nav.navigate('FolderEdit', { parentId: folder.id }) },
       { label: 'Move folder…', run: () => setPicker('folder') },
@@ -347,6 +362,17 @@ export default function FolderScreen() {
             </>
           ) : (
             <>
+              <Button
+                title="Ask AI"
+                icon="sparkles-outline"
+                compact
+                variant="secondary"
+                onPress={() => {
+                  const ids = selected;
+                  setSelected([]);
+                  nav.navigate('AskAI', { itemIds: ids, scope: folder ? pathLabel(tree, folder.id) : title });
+                }}
+              />
               <Button title="Move" icon="folder-outline" compact variant="secondary" onPress={() => setPicker('items')} />
               <Button
                 title="Delete"

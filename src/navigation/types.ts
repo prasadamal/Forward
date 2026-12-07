@@ -27,4 +27,6 @@ export type RootStackParamList = {
   Backup: undefined;
   ChangePasscode: undefined;
   Privacy: undefined;
+  /** Preview of a Context Pack before it is shared with an AI app. */
+  AskAI: { folderId?: string; itemIds?: string[]; scope?: string; question?: string };
 };

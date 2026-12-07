@@ -4,7 +4,7 @@ import { VaultRepository } from '../db/repository';
 import { ExpoDatabase } from '../db/expoAdapter';
 import { deleteVaultDatabase, openVaultDatabase } from '../db/vaultDatabase';
 import { newId, secureRandomBytes } from '../utils/ids';
-import { clearOpenedFiles } from '../ingest/media';
+import { clearMemoryFiles, clearOpenedFiles } from '../ingest/media';
 
 /**
  * The open vault: database connection, repository and the vault key. Lives
@@ -45,6 +45,7 @@ export async function closeSession(): Promise<void> {
   const s = current;
   current = null;
   clearOpenedFiles();
+  clearMemoryFiles();
   if (s) {
     s.key.fill(0);
     await s.db.close().catch(() => undefined);

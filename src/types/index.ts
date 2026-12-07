@@ -191,6 +191,11 @@ export interface VaultSettings {
   revealNeedsAuth: boolean;
   /** Seconds after which copied secrets are wiped from the clipboard. 0 = never. */
   clipboardClearSeconds: number;
+  /**
+   * Short answers above search results from the phone's own built-in AI model
+   * (Apple Intelligence, Gemini Nano). Never a cloud model. Off until device-tested.
+   */
+  smartAnswers: boolean;
 }
 
 export const DEFAULT_SETTINGS: VaultSettings = {
@@ -200,6 +205,7 @@ export const DEFAULT_SETTINGS: VaultSettings = {
   autoFile: true,
   revealNeedsAuth: true,
   clipboardClearSeconds: 45,
+  smartAnswers: false,
 };
 
 export type ThemePreference = 'light' | 'dark' | 'system';

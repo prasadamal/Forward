@@ -15,6 +15,9 @@ import { space, useTheme } from '../theme';
 import { Header, ListRow, Screen, Scroll, Section, Txt } from '../ui/primitives';
 import { ChoiceSheet } from '../ui/ChoiceSheet';
 import { toast } from '../ui/Toast';
+import { sortItems, useFolderTree } from '../store/selectors';
+import { shareMemoryFile } from '../memory/shareOut';
+import { describeStatus, getOnDeviceStatus, OnDeviceStatus } from '../memory/onDeviceAI';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -54,6 +57,26 @@ export default function SettingsScreen() {
   const [support, setSupport] = useState<BiometricSupport | null>(null);
   const [sheet, setSheet] = useState<'lock' | 'clipboard' | 'theme' | null>(null);
   const [bytes, setBytes] = useState<number | null>(null);
+  const [aiStatus, setAiStatus] = useState<OnDeviceStatus | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const tree = useFolderTree();
+
+  useEffect(() => {
+    getOnDeviceStatus().then(setAiStatus);
+  }, []);
+
+  const exportMemory = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const pack = await shareMemoryFile(sortItems(items), { tree });
+      if (!pack) Alert.alert('Nothing to export yet', 'Save some links, notes or places first. Cards, passwords and hidden items are never exported.');
+    } catch (e) {
+      Alert.alert('Could not create the file', e instanceof Error ? e.message : String(e));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     getBiometricSupport().then(setSupport);
@@ -157,6 +180,34 @@ export default function SettingsScreen() {
             />
           </Section>
 
+          <Section
+            title="AI memory"
+            footer="Forward never sends anything to an AI service. A memory file is a Markdown file you can upload to a Claude or ChatGPT project. Cards, passwords, hidden items and the contents of photos and files are always left out."
+          >
+            <ListRow
+              title="Export as AI memory file"
+              subtitle="Everything you saved, as one .md file"
+              icon="document-text-outline"
+              value={exporting ? '…' : undefined}
+              chevron
+              onPress={() => void exportMemory()}
+            />
+            <ListRow
+              title="Smart answers on this phone"
+              subtitle={describeStatus(aiStatus)}
+              icon="sparkles-outline"
+              switchValue={settings.smartAnswers && aiStatus === 'available'}
+              onSwitch={v => {
+                if (aiStatus !== 'available') {
+                  toast('This phone doesn’t have a built-in AI model Forward can use yet');
+                  return;
+                }
+                void updateSettings({ smartAnswers: v });
+              }}
+              last
+            />
+          </Section>
+
           <Section title="Backup" footer="Backups are a single encrypted file you keep wherever you like. Use one to move to a new phone.">
             <ListRow title="Back up or restore" icon="cloud-download-outline" chevron last onPress={() => nav.navigate('Backup')} />
           </Section>
@@ -201,7 +252,7 @@ export default function SettingsScreen() {
             <ListRow title="Erase vault" icon="nuclear-outline" destructive last onPress={erase} />
           </Section>
           <Txt variant="small" color={c.textMuted} style={{ textAlign: 'center' }}>
-            No account. No cloud. No tracking.
+            No account. No cloud. No tracking. No AI service.
           </Txt>
         </View>
       </Scroll>
