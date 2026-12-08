@@ -71,8 +71,8 @@ export default function BackupScreen() {
       setRestorePassword('');
       Alert.alert(
         'Backup restored',
-        r.items || r.folders
-          ? `Added ${r.items} ${r.items === 1 ? 'item' : 'items'} and ${r.folders} ${r.folders === 1 ? 'folder' : 'folders'}. Things you already had were kept.`
+        r.items || r.folders || r.bills
+          ? `Added ${r.items} ${r.items === 1 ? 'item' : 'items'}, ${r.folders} ${r.folders === 1 ? 'folder' : 'folders'} and ${r.bills} ${r.bills === 1 ? 'bill' : 'bills'}. Things you already had were kept.`
           : 'Everything in this backup was already in your vault.',
       );
     } catch (e) {
@@ -95,7 +95,7 @@ export default function BackupScreen() {
           <Card style={{ marginBottom: space.xl }}>
             <Txt variant="h3">Create an encrypted backup</Txt>
             <Txt variant="caption" color={c.textSecondary} style={{ marginTop: space.xs, marginBottom: space.lg, lineHeight: 19 }}>
-              One file with everything — folders, links, memes, files, cards and passwords — locked with a password you
+              One file with everything — folders, links, memes, files, cards, passwords and bills — locked with a password you
               choose. Save it to Files, Google Drive, or send it to your laptop. Without the password it’s unreadable, and
               it can’t be recovered if you forget it.
             </Txt>

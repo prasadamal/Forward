@@ -111,6 +111,18 @@
           "icon": "./assets/notification-icon.png",
           "color": "#7C6FE0"
         }
+      ],
+      [
+        "./plugins/withAppIntents",
+        {
+          "enabled": true
+        }
+      ],
+      [
+        "./plugins/withAndroidShortcuts",
+        {
+          "enabled": true
+        }
       ]
     ],
     "extra": {

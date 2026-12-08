@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import {
+  Bill,
   BlobKind,
   DEFAULT_SETTINGS,
   Folder,
@@ -13,7 +14,11 @@ import {
 } from '../types';
 import { BiometricUnlockResult, KeyringState, PasscodeKind, UnlockResult } from '../security/keyring';
 import { closeSession, eraseEverything, getSession, hasSession, keyring, openSession } from './session';
-import { FolderPatch, ItemPatch, NewItemInput } from '../db/repository';
+import { BillPatch, FolderPatch, ItemPatch, NewBillInput, NewItemInput, VaultRepository } from '../db/repository';
+import { autopayCatchUp, nextDueDate } from '../bills/plan';
+import { serviceByKey } from '../bills/services';
+import { watchServiceOf } from '../bills/watch';
+import { ensureReminderPermission } from '../reminders/notifications';
 import { exportBackup as writeBackup, importBackup as readBackup, MergeResult } from '../db/backup';
 import { importLegacyData } from '../db/legacyImport';
 import { enrichLink, IngestDeps, IngestOutcome, ingestShare } from '../ingest/ingest';
@@ -37,6 +42,7 @@ interface VaultStore {
   keyringState: KeyringState | null;
   folders: Folder[];
   items: Item[];
+  bills: Bill[];
   settings: VaultSettings;
   pendingShares: IncomingShare[];
   /** Secrets may be shown without asking again until this time. */
@@ -81,6 +87,17 @@ interface VaultStore {
 
   updateSettings: (patch: Partial<VaultSettings>) => Promise<void>;
 
+  createBill: (input: NewBillInput) => Promise<Bill>;
+  updateBill: (id: string, patch: BillPatch) => Promise<void>;
+  deleteBill: (id: string) => Promise<void>;
+  /** Marks the current due date paid and moves to the next one. Returns the bill as it is now. */
+  markBillPaid: (id: string) => Promise<Bill | undefined>;
+  undoBillPayment: (id: string) => Promise<boolean>;
+  /** "Want to watch" on a streaming service: a note filed under Watchlist › <service>. */
+  addToWatchlist: (service: string, title: string) => Promise<Item>;
+  setWatch: (itemId: string, service: string | null) => Promise<void>;
+  setWatched: (itemId: string, watched: boolean) => Promise<void>;
+
   enqueueShare: (share: IncomingShare) => void;
   takeShare: (id: string) => IncomingShare | undefined;
   processShare: (share: IncomingShare) => Promise<IngestOutcome[]>;
@@ -113,6 +130,45 @@ function scheduleReload(get: () => VaultStore) {
   }, 60);
 }
 
+/** Auto-pay bills whose due date has come are marked paid (on their due date). */
+async function catchUpAutopay(repo: VaultRepository, now: number): Promise<Bill[]> {
+  let bills = await repo.listBills();
+  let changed = false;
+  for (const bill of bills) {
+    const r = autopayCatchUp(bill, now);
+    if (!r) continue;
+    await repo.recordPayments(
+      bill.id,
+      r.paidDueDates.map(dueAt => ({ dueAt, paidAt: Math.min(dueAt, now), amount: bill.amount, auto: true })),
+      r.nextDueAt,
+    );
+    changed = true;
+  }
+  if (changed) bills = await repo.listBills();
+  return bills;
+}
+
+/** Watchlist › Netflix, created on first use. */
+async function watchFolderId(repo: VaultRepository, service: string): Promise<string> {
+  const def = serviceByKey(service);
+  const folders = await repo.listFolders();
+  let root = folders.find(f => f.smartKey === 'watchlist');
+  if (!root) {
+    root = await repo.createFolder({ parentId: null, name: 'Watchlist', emoji: '🍿', auto: true, smartKey: 'watchlist' });
+  }
+  const key = `watchlist:${service}`;
+  const child = folders.find(f => f.smartKey === key);
+  if (child) return child.id;
+  const created = await repo.createFolder({
+    parentId: root.id,
+    name: def?.name ?? service,
+    emoji: def?.emoji ?? '🎬',
+    auto: true,
+    smartKey: key,
+  });
+  return created.id;
+}
+
 function describeError(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -132,6 +188,7 @@ export const useVault = create<VaultStore>((set, get) => {
       }
     }
     await repo.purgeTrash(TRASH_RETENTION_MS).catch(() => undefined);
+    const bills = await catchUpAutopay(repo, Date.now()).catch(() => repo.listBills());
     const [folders, items, settings, keyringState] = await Promise.all([
       repo.listFolders(),
       repo.listItems(),
@@ -143,6 +200,7 @@ export const useVault = create<VaultStore>((set, get) => {
       failure: null,
       folders,
       items,
+      bills,
       settings,
       keyringState,
       notice,
@@ -175,6 +233,7 @@ export const useVault = create<VaultStore>((set, get) => {
     keyringState: null,
     folders: [],
     items: [],
+    bills: [],
     settings: DEFAULT_SETTINGS,
     pendingShares: [],
     revealUntil: 0,
@@ -243,7 +302,7 @@ export const useVault = create<VaultStore>((set, get) => {
       await clearPendingSecret();
       clearThumbCache();
       await closeSession();
-      set({ status: 'locked', folders: [], items: [], revealUntil: 0, keyringState: await keyring.getState() });
+      set({ status: 'locked', folders: [], items: [], bills: [], revealUntil: 0, keyringState: await keyring.getState() });
     },
 
     eraseVault: async () => {
@@ -253,6 +312,7 @@ export const useVault = create<VaultStore>((set, get) => {
         status: 'setup',
         folders: [],
         items: [],
+        bills: [],
         settings: DEFAULT_SETTINGS,
         keyringState: null,
         pendingShares: [],
@@ -287,8 +347,8 @@ export const useVault = create<VaultStore>((set, get) => {
     reload: async () => {
       if (!hasSession()) return;
       const { repo } = getSession();
-      const [folders, items] = await Promise.all([repo.listFolders(), repo.listItems()]);
-      set({ folders, items });
+      const [folders, items, bills] = await Promise.all([repo.listFolders(), repo.listItems(), repo.listBills()]);
+      set({ folders, items, bills });
     },
 
     // ── Folders ──
@@ -405,6 +465,94 @@ export const useVault = create<VaultStore>((set, get) => {
       const settings = { ...get().settings, ...patch };
       set({ settings });
       await getSession().repo.saveSettings(patch);
+    },
+
+    // ── Bills & subscriptions ──
+    createBill: async input => {
+      const { repo } = getSession();
+      const bill = await repo.createBill(input);
+      set({ bills: await repo.listBills() });
+      // Asked once, the first time something needs a reminder. Bills still show in the app without it.
+      void ensureReminderPermission();
+      return bill;
+    },
+
+    updateBill: async (id, patch) => {
+      const { repo } = getSession();
+      await repo.updateBill(id, patch);
+      set({ bills: await catchUpAutopay(repo, Date.now()) });
+    },
+
+    deleteBill: async id => {
+      const { repo } = getSession();
+      await repo.deleteBill(id);
+      set({ bills: await repo.listBills() });
+    },
+
+    markBillPaid: async id => {
+      const { repo } = getSession();
+      const bill = get().bills.find(b => b.id === id);
+      if (!bill || bill.ended) return bill;
+      const now = Date.now();
+      await repo.recordPayments(
+        id,
+        [{ dueAt: bill.dueAt, paidAt: now, amount: bill.amount, auto: false }],
+        nextDueDate(bill.dueAt, bill.cycle, bill.anchorDay),
+      );
+      const bills = await repo.listBills();
+      set({ bills });
+      return bills.find(b => b.id === id);
+    },
+
+    undoBillPayment: async id => {
+      const { repo } = getSession();
+      const ok = await repo.undoLastPayment(id);
+      set({ bills: await repo.listBills() });
+      return ok;
+    },
+
+    addToWatchlist: async (service, title) => {
+      const { repo } = getSession();
+      const folderId = await watchFolderId(repo, service);
+      const item = await repo.createItem({
+        type: 'note',
+        title: title.trim(),
+        source: 'manual',
+        folderIds: [folderId],
+        filing: 'manual',
+        tags: ['watchlist', (serviceByKey(service)?.name ?? service).toLowerCase()],
+        meta: { watch: { service } },
+      });
+      await get().reload();
+      return item;
+    },
+
+    setWatch: async (itemId, service) => {
+      const item = get().items.find(i => i.id === itemId);
+      if (!item) return;
+      const { watch: _old, ...rest } = item.meta;
+      await get().updateItem(itemId, { meta: service ? { ...rest, watch: { service } } : rest });
+      const { repo } = getSession();
+      if (service) {
+        const folderId = await watchFolderId(repo, service);
+        if (!item.folderIds.includes(folderId)) await repo.setItemFolders(itemId, [...item.folderIds, folderId]);
+      } else {
+        // Out of Watchlist › <service> too; its other folders stay.
+        const watchFolders = new Set(get().folders.filter(f => f.smartKey?.startsWith('watchlist:')).map(f => f.id));
+        const keep = item.folderIds.filter(id => !watchFolders.has(id));
+        if (keep.length !== item.folderIds.length) await repo.setItemFolders(itemId, keep);
+      }
+      await get().reload();
+    },
+
+    setWatched: async (itemId, watched) => {
+      const item = get().items.find(i => i.id === itemId);
+      if (!item) return;
+      const service = item.meta.watch?.service ?? watchServiceOf(item);
+      if (!service) return;
+      await get().updateItem(itemId, {
+        meta: { ...item.meta, watch: watched ? { service, watchedAt: Date.now() } : { service } },
+      });
     },
 
     // ── Shares ──

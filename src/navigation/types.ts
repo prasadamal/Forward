@@ -10,6 +10,7 @@ export type VirtualFolderId = typeof INBOX | typeof PINNED | typeof TRASH;
 export type TabParamList = {
   Home: undefined;
   Folders: undefined;
+  Bills: undefined;
   Wallet: undefined;
   Settings: undefined;
 };
@@ -20,11 +21,17 @@ export type RootStackParamList = {
   Item: { itemId: string };
   EditItem: { itemId?: string; type?: ItemType; folderId?: string };
   Forwarded: { shareId: string };
-  Search: undefined;
+  Search: { query?: string } | undefined;
   FolderEdit: { folderId?: string; parentId?: string | null };
   ImageViewer: { itemId: string };
   VideoPlayer: { itemId: string };
   Backup: undefined;
   ChangePasscode: undefined;
   Privacy: undefined;
+  /** Add (service = a tile key) or edit (billId) a bill or subscription. */
+  BillEdit: { billId?: string; service?: string };
+  /** "Want to watch" for one streaming service. */
+  Watchlist: { service: string };
+  /** Preview of a Context Pack before it is shared with an AI app. */
+  AskAI: { folderId?: string; itemIds?: string[]; scope?: string; question?: string };
 };

@@ -11,6 +11,9 @@ import FolderEditScreen from '../screens/FolderEditScreen';
 import BackupScreen from '../screens/BackupScreen';
 import ChangePasscodeScreen from '../screens/ChangePasscodeScreen';
 import PrivacyScreen from '../screens/PrivacyScreen';
+import AskAIScreen from '../screens/AskAIScreen';
+import BillEditScreen from '../screens/BillEditScreen';
+import WatchlistScreen from '../screens/WatchlistScreen';
 import { ImageViewerScreen, VideoPlayerScreen } from '../screens/MediaViewers';
 import { useTheme } from '../theme';
 
@@ -27,9 +30,12 @@ export default function AppNavigator() {
       <Stack.Screen name="Backup" component={BackupScreen} />
       <Stack.Screen name="ChangePasscode" component={ChangePasscodeScreen} />
       <Stack.Screen name="Privacy" component={PrivacyScreen} />
+      <Stack.Screen name="BillEdit" component={BillEditScreen} />
+      <Stack.Screen name="Watchlist" component={WatchlistScreen} />
       <Stack.Group screenOptions={{ presentation: 'modal' }}>
         <Stack.Screen name="EditItem" component={EditItemScreen} />
         <Stack.Screen name="FolderEdit" component={FolderEditScreen} />
+        <Stack.Screen name="AskAI" component={AskAIScreen} />
         <Stack.Screen name="Forwarded" component={ForwardedScreen} options={{ gestureEnabled: false }} />
       </Stack.Group>
       <Stack.Group screenOptions={{ presentation: 'fullScreenModal', animation: 'fade' }}>

@@ -7,7 +7,7 @@
 
 # Forward privacy policy
 
-**Effective date:** 19 November 2026
+**Effective date:** 8 December 2026
 **Applies to:** the Forward app for iPhone and Android, published by Amal Prasad.
 
 ## The short version
@@ -19,8 +19,8 @@ the people who make Forward, can't see anything you save.
 ## What Forward stores, and where
 
 Everything you add to Forward stays on your phone, inside an encrypted database (AES-256,
-SQLCipher). That includes links, notes, images, videos and files, folders, cards, logins and
-secure notes. The encryption key is protected by your passcode and by your phone's secure
+SQLCipher). That includes links, notes, images, videos and files, folders, cards, logins,
+secure notes, and the bills and subscriptions you track (names, amounts and due dates). The encryption key is protected by your passcode and by your phone's secure
 hardware (the iOS Keychain or the Android Keystore). None of it is sent to us.
 
 ## What leaves your phone, and when
@@ -33,6 +33,14 @@ hardware (the iOS Keychain or the Android Keystore). None of it is sent to us.
   Settings › Link previews.
 - **Things you choose to send.** If you share an item out, open it in another app, or export
   an encrypted backup, it goes where you send it.
+- **Asking an AI.** Forward never sends anything to an AI service. "Ask an AI" and "Export as
+  AI memory file" make a text or a file that you see first and then share yourself, to
+  ChatGPT, Claude, Gemini or any app you pick. Once shared, that app's privacy policy applies.
+  Cards, logins, secure notes, hidden items and the contents of photos and files are never
+  included.
+- **Smart answers.** If you turn on "Smart answers on this phone" (where available), search
+  results are read by the AI model built into your phone, on your phone. Nothing is sent to us
+  or to a cloud AI service.
 - **Phone backups.** Android app backups are turned off for Forward. iPhone backups to iCloud
   or a computer may include Forward's encrypted database. That copy can't be opened on another
   phone, because the key stays in this phone's secure hardware. Use Forward's own encrypted
@@ -45,10 +53,12 @@ You choose photos and files in the system pickers, which pass on only what you p
 turn on Face ID or fingerprint unlock, your phone does the check; Forward never receives
 biometric data.
 
-If you set a reminder on something you saved, Forward asks to send notifications. Reminders
-are scheduled on your phone, not on a server. The notification only says that you asked to be
-reminded about something; it never shows what the item is. You can turn notifications off in
-your phone's settings, and reminders still appear inside Forward.
+If you set a reminder on something you saved, or add a bill or subscription, Forward asks to
+send notifications. Reminders are scheduled on your phone, not on a server. A reminder on a
+saved item only says that you asked to be reminded about something; it never shows what the
+item is. A bill reminder says a payment is due, without the bill's name or amount, unless you
+turn on Settings › Bills › Show names in bill reminders. You can turn notifications off in
+your phone's settings, and everything still appears inside Forward.
 
 ## What we receive
 

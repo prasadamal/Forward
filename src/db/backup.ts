@@ -53,6 +53,7 @@ export async function exportBackup(db: SQLDatabase, password: string, destPath: 
 export interface MergeResult {
   items: number;
   folders: number;
+  bills: number;
 }
 
 interface FolderRow {
@@ -69,6 +70,7 @@ interface FolderRow {
 export async function mergeFromAttached(db: SQLDatabase, schema: string, now: number): Promise<MergeResult> {
   let folders = 0;
   let items = 0;
+  let bills = 0;
   await db.transaction(async () => {
     await db.exec('PRAGMA defer_foreign_keys = ON;');
 
@@ -157,8 +159,27 @@ export async function mergeFromAttached(db: SQLDatabase, schema: string, now: nu
        SELECT item_id, kind, mime, width, height, size, data FROM ${schema}.blobs
        WHERE item_id IN (SELECT id FROM main.items);`,
     );
+
+    // Bills arrived in schema v2; older backups simply don't have them.
+    const hasBills = await db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM ${schema}.sqlite_master WHERE type = 'table' AND name = 'bills'`,
+    );
+    if (hasBills?.n) {
+      const beforeBills = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM main.bills');
+      await db.exec(
+        `INSERT OR IGNORE INTO main.bills (id, kind, name, service, emoji, amount, currency, cycle, due_at, anchor_day,
+           remind_days, autopay, card_item_id, note, ended, last_paid_at, created_at, updated_at)
+         SELECT id, kind, name, service, emoji, amount, currency, cycle, due_at, anchor_day,
+           remind_days, autopay, card_item_id, note, ended, last_paid_at, created_at, updated_at FROM ${schema}.bills;
+         INSERT OR IGNORE INTO main.bill_payments (bill_id, due_at, paid_at, amount, auto)
+         SELECT bill_id, due_at, paid_at, amount, auto FROM ${schema}.bill_payments
+         WHERE bill_id IN (SELECT id FROM main.bills);`,
+      );
+      const afterBills = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM main.bills');
+      bills = (afterBills?.n ?? 0) - (beforeBills?.n ?? 0);
+    }
   });
-  return { items, folders };
+  return { items, folders, bills };
 }
 
 /** Restores an encrypted backup file into the open vault. */

@@ -176,6 +176,25 @@ export function clearOpenedFiles(): void {
   removeCacheDir(OPEN_DIR);
 }
 
+const MEMORY_DIR = 'memory';
+
+/**
+ * Writes an AI memory file (Markdown) to the cache so the share sheet can hand
+ * it to another app. Delete it with `deleteQuietly` once shared; locking and
+ * the next launch clear the folder too (`clearMemoryFiles`).
+ */
+export function writeMemoryFile(text: string, name: string): string {
+  const dir = new Directory(Paths.cache, MEMORY_DIR, newId());
+  dir.create({ intermediates: true, idempotent: true });
+  const file = new File(dir, safeName(name));
+  file.write(text);
+  return file.uri;
+}
+
+export function clearMemoryFiles(): void {
+  removeCacheDir(MEMORY_DIR);
+}
+
 function removeCacheDir(name: string): void {
   try {
     const dir = new Directory(Paths.cache, name);
@@ -187,7 +206,7 @@ function removeCacheDir(name: string): void {
 
 /**
  * Removes every temporary file Forward may have left in its cache: decrypted
- * copies opened in other apps, downloaded preview images and exported backups.
+ * copies opened in other apps, downloaded preview images, exported backups and AI memory files.
  * Locking already clears these; this covers the app being killed (or crashing)
  * while the vault was open, which would otherwise leave decrypted files behind.
  */
@@ -195,4 +214,5 @@ export function clearLeftoverTempFiles(): void {
   removeCacheDir(OPEN_DIR);
   removeCacheDir('previews');
   removeCacheDir('backups');
+  removeCacheDir(MEMORY_DIR);
 }

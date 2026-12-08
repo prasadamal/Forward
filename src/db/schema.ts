@@ -74,6 +74,39 @@ const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  // v2: bills, subscriptions, credit-card due dates and free trials
+  `
+  CREATE TABLE IF NOT EXISTS bills (
+    id TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    service TEXT,
+    emoji TEXT NOT NULL DEFAULT '🧾',
+    amount REAL,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    cycle TEXT NOT NULL DEFAULT 'monthly',
+    due_at INTEGER NOT NULL,
+    anchor_day INTEGER NOT NULL,
+    remind_days INTEGER NOT NULL DEFAULT 2,
+    autopay INTEGER NOT NULL DEFAULT 0,
+    card_item_id TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    ended INTEGER NOT NULL DEFAULT 0,
+    last_paid_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS bills_due ON bills(due_at);
+
+  CREATE TABLE IF NOT EXISTS bill_payments (
+    bill_id TEXT NOT NULL REFERENCES bills(id) ON DELETE CASCADE,
+    due_at INTEGER NOT NULL,
+    paid_at INTEGER NOT NULL,
+    amount REAL,
+    auto INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (bill_id, due_at)
+  );
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

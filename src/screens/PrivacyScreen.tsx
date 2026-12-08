@@ -36,9 +36,14 @@ const SECTIONS: { icon: IconName; title: string; body: string }[] = [
     body: 'Only link previews: when you forward a link, Forward asks that site, its image server or its public preview service (YouTube, X) for the title and thumbnail so it can sort it. Some apps, like Instagram, hide post details from anyone not logged in; a short note does the job instead. You can turn previews off in Settings; sorting then works from the text you share.',
   },
   {
+    icon: 'sparkles-outline',
+    title: 'AI, only when you choose',
+    body: 'Forward never sends anything to an AI service. “Ask an AI” and AI memory files make text you see first and then share yourself, with any app you pick. Cards, passwords, hidden items and the contents of photos and files are never included. Siri, Shortcuts and Android shortcuts only open Forward, after the lock screen; nothing is added to your phone’s search index.',
+  },
+  {
     icon: 'shield-checkmark-outline',
     title: 'Permissions',
-    body: 'No contacts, location, camera or storage permissions. Photos and files are picked with the system pickers, which only hand over what you choose. Notifications are asked for only when you set a reminder, and they never show what the item is.',
+    body: 'No contacts, location, camera or storage permissions. Photos and files are picked with the system pickers, which only hand over what you choose. Notifications are asked for only when you set a reminder or add a bill. They never show what the item is, and bill reminders only show the bill’s name if you turn that on.',
   },
   {
     icon: 'key-outline',

@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["ForwardOnDeviceAIModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.forwardondeviceai.ForwardOnDeviceAIModule"]
+  }
+}

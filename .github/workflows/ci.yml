@@ -33,3 +33,10 @@ jobs:
           npx expo prebuild --platform all --no-install
           test -f ios/ForwardShare/ShareExtension-Info.plist
           grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
+          # Assistant actions (plugins/withAppIntents.js, plugins/withAndroidShortcuts.js)
+          grep -q 'ForwardAppIntents.swift in Sources' ios/*.xcodeproj/project.pbxproj
+          grep -q 'android.app.shortcuts' android/app/src/main/AndroidManifest.xml
+          test -f android/app/src/main/res/xml/shortcuts.xml
+          # The on-device AI module stays out of the build until it is tested on phones
+          ! npx expo-modules-autolinking resolve --platform android | grep -q 'ForwardOnDeviceAI'
+          ! npx expo-modules-autolinking resolve --platform ios | grep -q 'ForwardOnDeviceAI'

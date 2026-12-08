@@ -13,6 +13,17 @@ These match what the code does. Re-check them if a network call, SDK or permissi
 Link previews fetch a public page's title and thumbnail straight from that site. Nothing is
 sent to the developer, so this is not "collection" under Play's definition.
 
+Bills and subscriptions the user types in (names, amounts, due dates) are "financial info"
+only in the sense that they stay in the encrypted vault on the phone. Nothing is sent to the
+developer or anyone else, so the answer is still **no data collected**.
+
+"Ask an AI" and "Export as AI memory file" only hand text or a file to the system share sheet
+when the user taps Share; the user picks the receiving app. That is user-initiated sharing,
+not collection, and Forward contains no AI SDK and calls no AI service. "Smart answers on this
+phone" (not yet enabled in builds) uses only the model built into the phone, on the device.
+Siri/Shortcuts actions and Android app shortcuts only open the app; nothing is indexed by the
+system.
+
 Other Play declarations:
 
 - **Ads:** No ads.
@@ -23,7 +34,7 @@ Other Play declarations:
 - **Financial features:** None. Forward stores card details the user types in. It does not
   process payments, lend, or move money.
 - **Permissions:** Internet, biometrics, vibrate, notifications (`POST_NOTIFICATIONS`, asked
-  for only when the user sets a reminder) and `RECEIVE_BOOT_COMPLETED` (so scheduled reminders
+  for only when the user sets a reminder or adds a bill) and `RECEIVE_BOOT_COMPLETED` (so scheduled reminders
   survive a restart; both come from `expo-notifications`). No photo, media, camera, microphone,
   location or contacts permission (they are blocked in `app.json`). Reminders are local
   notifications: nothing is sent to a server and no push token is created.

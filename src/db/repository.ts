@@ -1,4 +1,6 @@
 import {
+  Bill,
+  BillPayment,
   BlobKind,
   DEFAULT_SETTINGS,
   Folder,
@@ -49,6 +51,87 @@ export interface NewFolderInput {
   auto?: boolean;
   smartKey?: string;
   createdAt?: number;
+}
+
+export type NewBillInput = Omit<Bill, 'id' | 'createdAt' | 'updatedAt' | 'lastPaidAt' | 'ended'> & {
+  id?: string;
+  ended?: boolean;
+};
+
+export type BillPatch = Partial<
+  Pick<
+    Bill,
+    | 'kind'
+    | 'name'
+    | 'service'
+    | 'emoji'
+    | 'amount'
+    | 'currency'
+    | 'cycle'
+    | 'dueAt'
+    | 'anchorDay'
+    | 'remindDays'
+    | 'autopay'
+    | 'cardItemId'
+    | 'note'
+    | 'ended'
+  >
+>;
+
+interface BillRow {
+  id: string;
+  kind: string;
+  name: string;
+  service: string | null;
+  emoji: string;
+  amount: number | null;
+  currency: string;
+  cycle: string;
+  due_at: number;
+  anchor_day: number;
+  remind_days: number;
+  autopay: number;
+  card_item_id: string | null;
+  note: string;
+  ended: number;
+  last_paid_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+interface PaymentRow {
+  bill_id: string;
+  due_at: number;
+  paid_at: number;
+  amount: number | null;
+  auto: number;
+}
+
+function toBill(r: BillRow): Bill {
+  return {
+    id: r.id,
+    kind: r.kind as Bill['kind'],
+    name: r.name,
+    service: r.service ?? undefined,
+    emoji: r.emoji,
+    amount: r.amount ?? undefined,
+    currency: r.currency,
+    cycle: r.cycle as Bill['cycle'],
+    dueAt: r.due_at,
+    anchorDay: r.anchor_day,
+    remindDays: r.remind_days,
+    autopay: r.autopay === 1,
+    cardItemId: r.card_item_id ?? undefined,
+    note: r.note,
+    ended: r.ended === 1,
+    lastPaidAt: r.last_paid_at ?? undefined,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function toPayment(r: PaymentRow): BillPayment {
+  return { billId: r.bill_id, dueAt: r.due_at, paidAt: r.paid_at, amount: r.amount ?? undefined, auto: r.auto === 1 };
 }
 
 export type FolderPatch = Partial<Pick<Folder, 'name' | 'emoji' | 'color' | 'keywords' | 'auto' | 'smartKey'>>;
@@ -534,6 +617,151 @@ export class VaultRepository {
     );
     if (!row) return null;
     return { mime: row.mime, data: row.data, width: row.width ?? undefined, height: row.height ?? undefined };
+  }
+
+  // ── Bills & subscriptions ────────────────────────────────────────────────
+
+  async listBills(): Promise<Bill[]> {
+    const rows = await this.db.all<BillRow>('SELECT * FROM bills ORDER BY due_at, created_at');
+    return rows.map(toBill);
+  }
+
+  async getBill(id: string): Promise<Bill | null> {
+    const row = await this.db.get<BillRow>('SELECT * FROM bills WHERE id = ?', [id]);
+    return row ? toBill(row) : null;
+  }
+
+  createBill(input: NewBillInput): Promise<Bill> {
+    return this.write(async () => {
+      const now = this.deps.now();
+      const id = input.id ?? this.deps.newId();
+      await this.db.run(
+        `INSERT INTO bills (id, kind, name, service, emoji, amount, currency, cycle, due_at, anchor_day, remind_days,
+                            autopay, card_item_id, note, ended, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id,
+          input.kind,
+          input.name.trim() || 'Untitled',
+          input.service ?? null,
+          input.emoji,
+          input.amount ?? null,
+          input.currency,
+          input.cycle,
+          input.dueAt,
+          input.anchorDay,
+          input.remindDays,
+          input.autopay ? 1 : 0,
+          input.cardItemId ?? null,
+          input.note,
+          input.ended ? 1 : 0,
+          now,
+          now,
+        ],
+      );
+      const bill = await this.getBill(id);
+      if (!bill) throw new Error('Bill was not saved');
+      return bill;
+    });
+  }
+
+  updateBill(id: string, patch: BillPatch): Promise<void> {
+    return this.write(async () => {
+      const cols: Record<keyof BillPatch, string> = {
+        kind: 'kind',
+        name: 'name',
+        service: 'service',
+        emoji: 'emoji',
+        amount: 'amount',
+        currency: 'currency',
+        cycle: 'cycle',
+        dueAt: 'due_at',
+        anchorDay: 'anchor_day',
+        remindDays: 'remind_days',
+        autopay: 'autopay',
+        cardItemId: 'card_item_id',
+        note: 'note',
+        ended: 'ended',
+      };
+      const sets: string[] = [];
+      const params: SQLValue[] = [];
+      for (const key of Object.keys(cols) as (keyof BillPatch)[]) {
+        if (!(key in patch)) continue;
+        let v = patch[key] as unknown;
+        if (typeof v === 'boolean') v = v ? 1 : 0;
+        if (key === 'name') v = String(v ?? '').trim() || 'Untitled';
+        sets.push(`${cols[key]} = ?`);
+        params.push((v ?? null) as SQLValue);
+      }
+      if (!sets.length) return;
+      sets.push('updated_at = ?');
+      params.push(this.deps.now(), id);
+      await this.db.run(`UPDATE bills SET ${sets.join(', ')} WHERE id = ?`, params);
+    });
+  }
+
+  deleteBill(id: string): Promise<void> {
+    return this.write(async () => {
+      await this.db.transaction(async () => {
+        await this.db.run('DELETE FROM bill_payments WHERE bill_id = ?', [id]);
+        await this.db.run('DELETE FROM bills WHERE id = ?', [id]);
+      });
+    });
+  }
+
+  /**
+   * Records payments and moves the bill to its next due date in one step.
+   * `nextDueAt` null means the bill is finished (a one-off bill or trial).
+   */
+  recordPayments(billId: string, payments: Omit<BillPayment, 'billId'>[], nextDueAt: number | null): Promise<void> {
+    return this.write(async () => {
+      await this.db.transaction(async () => {
+        for (const p of payments) {
+          await this.db.run(
+            'INSERT OR REPLACE INTO bill_payments (bill_id, due_at, paid_at, amount, auto) VALUES (?, ?, ?, ?, ?)',
+            [billId, p.dueAt, p.paidAt, p.amount ?? null, p.auto ? 1 : 0],
+          );
+        }
+        const last = payments.length ? Math.max(...payments.map(p => p.paidAt)) : null;
+        await this.db.run(
+          `UPDATE bills SET due_at = COALESCE(?, due_at), ended = CASE WHEN ? IS NULL THEN 1 ELSE ended END,
+             last_paid_at = COALESCE(?, last_paid_at), updated_at = ? WHERE id = ?`,
+          [nextDueAt, nextDueAt, last, this.deps.now(), billId],
+        );
+      });
+    });
+  }
+
+  /** Undoes the most recent payment: the bill goes back to that due date. Returns false when there is none. */
+  undoLastPayment(billId: string): Promise<boolean> {
+    return this.write(async () => {
+      const last = await this.db.get<PaymentRow>(
+        'SELECT * FROM bill_payments WHERE bill_id = ? ORDER BY due_at DESC LIMIT 1',
+        [billId],
+      );
+      if (!last) return false;
+      await this.db.transaction(async () => {
+        await this.db.run('DELETE FROM bill_payments WHERE bill_id = ? AND due_at = ?', [billId, last.due_at]);
+        const prev = await this.db.get<{ paid_at: number | null }>(
+          'SELECT MAX(paid_at) AS paid_at FROM bill_payments WHERE bill_id = ?',
+          [billId],
+        );
+        await this.db.run('UPDATE bills SET due_at = ?, ended = 0, last_paid_at = ?, updated_at = ? WHERE id = ?', [
+          last.due_at,
+          prev?.paid_at ?? null,
+          this.deps.now(),
+          billId,
+        ]);
+      });
+      return true;
+    });
+  }
+
+  async listPayments(billId?: string, limit = 50): Promise<BillPayment[]> {
+    const rows = billId
+      ? await this.db.all<PaymentRow>('SELECT * FROM bill_payments WHERE bill_id = ? ORDER BY due_at DESC LIMIT ?', [billId, limit])
+      : await this.db.all<PaymentRow>('SELECT * FROM bill_payments ORDER BY paid_at DESC LIMIT ?', [limit]);
+    return rows.map(toPayment);
   }
 
   // ── Settings & metadata ──────────────────────────────────────────────────

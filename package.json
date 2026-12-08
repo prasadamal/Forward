@@ -75,5 +75,12 @@
   "private": true,
   "engines": {
     "node": ">=20.19.4"
+  },
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "forward-ondevice-ai"
+      ]
+    }
   }
 }

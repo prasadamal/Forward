@@ -15,6 +15,37 @@ async function freshRepo() {
 }
 
 describe('backup merge', () => {
+  it('merges bills and their payments, once', async () => {
+    const { db, repo } = await freshRepo();
+    await db.exec("ATTACH DATABASE ':memory:' AS bk");
+    const bkSql = (await db.all<{ sql: string }>(
+      "SELECT sql FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL",
+    )).map(r => r.sql.replace(/CREATE TABLE (IF NOT EXISTS )?(\w+)/, 'CREATE TABLE bk.$2'));
+    for (const sql of bkSql) await db.exec(sql);
+    await db.exec(`
+      INSERT INTO bk.bills (id, kind, name, cycle, due_at, anchor_day, created_at, updated_at)
+        VALUES ('b1', 'subscription', 'Netflix', 'monthly', 100, 5, 1, 1);
+      INSERT INTO bk.bill_payments (bill_id, due_at, paid_at) VALUES ('b1', 50, 60);
+    `);
+    expect(await mergeFromAttached(db, 'bk', 9)).toEqual({ items: 0, folders: 0, bills: 1 });
+    expect((await repo.listBills()).map(b => b.name)).toEqual(['Netflix']);
+    expect(await repo.listPayments()).toEqual([{ billId: 'b1', dueAt: 50, paidAt: 60, amount: undefined, auto: false }]);
+    expect(await mergeFromAttached(db, 'bk', 9)).toEqual({ items: 0, folders: 0, bills: 0 });
+    await db.close();
+  });
+
+  it('restores a backup made before bills existed', async () => {
+    const { db } = await freshRepo();
+    await db.exec("ATTACH DATABASE ':memory:' AS bk");
+    const v1Tables = (await db.all<{ sql: string; name: string }>(
+      "SELECT sql, name FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL AND name NOT LIKE 'bill%'",
+    )).map(r => r.sql.replace(/CREATE TABLE (IF NOT EXISTS )?(\w+)/, 'CREATE TABLE bk.$2'));
+    for (const sql of v1Tables) await db.exec(sql);
+    await db.exec("INSERT INTO bk.items (id, type, title, source, created_at, updated_at) VALUES ('old', 'note', 'Old note', 'manual', 1, 1)");
+    expect(await mergeFromAttached(db, 'bk', 9)).toEqual({ items: 1, folders: 0, bills: 0 });
+    await db.close();
+  });
+
   it('merges an attached vault, matching folders by name and place', async () => {
     const { db, repo } = await freshRepo();
     // Existing vault: Bangalore › Food, with one item.
@@ -43,7 +74,7 @@ describe('backup merge', () => {
     `);
 
     const result = await mergeFromAttached(db, 'bk', 9);
-    expect(result).toEqual({ items: 2, folders: 2 });
+    expect(result).toEqual({ items: 2, folders: 2, bills: 0 });
 
     const folders = await repo.listFolders();
     const names = folders.map(f => `${f.name}<${folders.find(p => p.id === f.parentId)?.name ?? ''}`).sort();
@@ -53,7 +84,7 @@ describe('backup merge', () => {
     expect((await repo.getBlob('i2', 'original'))?.data).toEqual(new Uint8Array([1, 2, 3]));
 
     // Restoring the same backup again changes nothing.
-    expect(await mergeFromAttached(db, 'bk', 9)).toEqual({ items: 0, folders: 0 });
+    expect(await mergeFromAttached(db, 'bk', 9)).toEqual({ items: 0, folders: 0, bills: 0 });
     await db.close();
   });
 
