@@ -7,7 +7,7 @@
 
 # Forward privacy policy
 
-**Effective date:** 19 November 2026
+**Effective date:** 8 December 2026
 **Applies to:** the Forward app for iPhone and Android, published by Amal Prasad.
 
 ## The short version
@@ -33,6 +33,14 @@ hardware (the iOS Keychain or the Android Keystore). None of it is sent to us.
   Settings › Link previews.
 - **Things you choose to send.** If you share an item out, open it in another app, or export
   an encrypted backup, it goes where you send it.
+- **Asking an AI.** Forward never sends anything to an AI service. "Ask an AI" and "Export as
+  AI memory file" make a text or a file that you see first and then share yourself, to
+  ChatGPT, Claude, Gemini or any app you pick. Once shared, that app's privacy policy applies.
+  Cards, logins, secure notes, hidden items and the contents of photos and files are never
+  included.
+- **Smart answers.** If you turn on "Smart answers on this phone" (where available), search
+  results are read by the AI model built into your phone, on your phone. Nothing is sent to us
+  or to a cloud AI service.
 - **Phone backups.** Android app backups are turned off for Forward. iPhone backups to iCloud
   or a computer may include Forward's encrypted database. That copy can't be opened on another
   phone, because the key stays in this phone's secure hardware. Use Forward's own encrypted

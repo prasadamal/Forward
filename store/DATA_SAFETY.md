@@ -13,6 +13,13 @@ These match what the code does. Re-check them if a network call, SDK or permissi
 Link previews fetch a public page's title and thumbnail straight from that site. Nothing is
 sent to the developer, so this is not "collection" under Play's definition.
 
+"Ask an AI" and "Export as AI memory file" only hand text or a file to the system share sheet
+when the user taps Share; the user picks the receiving app. That is user-initiated sharing,
+not collection, and Forward contains no AI SDK and calls no AI service. "Smart answers on this
+phone" (not yet enabled in builds) uses only the model built into the phone, on the device.
+Siri/Shortcuts actions and Android app shortcuts only open the app; nothing is indexed by the
+system.
+
 Other Play declarations:
 
 - **Ads:** No ads.

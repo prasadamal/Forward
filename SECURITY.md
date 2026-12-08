@@ -69,6 +69,22 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
   That site learns that someone fetched the link, just as when you open it.
 - **Sharing out / opening files** decrypts the file to a temporary file in the app cache for
   the share sheet or video player. It is deleted when you're done and again on lock.
+- **Ask an AI and AI memory files.** Forward never sends anything to an AI service. "Ask an
+  AI" builds a Markdown text (a Context Pack) that you see in full before you share or copy
+  it; "Export as AI memory file" writes the same kind of text to a `.md` file in the app cache,
+  opens the share sheet, and deletes the file afterwards, again on lock and again at the next
+  launch. Both always leave out cards, logins, secure notes, hidden items, items in the Trash,
+  every secret value and the contents of photos, videos and files (one filter in
+  `src/memory/contextPack.ts`, covered by tests). What you hand to an AI app is then that
+  app's responsibility, like anything else you share.
+- **Smart answers on this phone** (off by default, not yet switched on in builds) would send
+  the top six search results, after the same filter, to the phone's own built-in model (Apple
+  Foundation Models, Gemini Nano). That runs on the phone; there is no cloud fallback.
+- **Assistant links** (`forward://search`, `forward://save`, `forward://folder`, used by Siri,
+  Shortcuts and Android shortcuts) are acted on only after the vault is unlocked, can't read
+  anything back out of Forward, and "save" always asks for confirmation because any app or web
+  page can open a link. Nothing from the vault is put into Spotlight or any other system
+  index.
 
 ## Limitations (what this doesn't protect against)
 

@@ -1,7 +1,7 @@
 FORWARD — PROMPT ME
 ====================
 Read this first. It is the full story of Forward so a new developer or AI agent can continue
-without the founder having to explain anything again. Last updated: 23 November 2026.
+without the founder having to explain anything again. Last updated: 8 December 2026.
 (This repo is PUBLIC: no passwords, keys or private emails belong in this file.)
 
 Founder: Amal Prasad (non-technical), company Ariyoo.
@@ -41,6 +41,9 @@ subscription, and not at launch.
 - Reminders on saved items (Later today ... In a month; notification never shows the item;
   "Reminders" section on home; included in backups) — PR #18.
 - WCAG AA contrast pass — PR #17.
+- AI memory (branch claude/forward-ai-memory, 8 Dec 2026; not merged yet): "Ask an AI" preview
+  and share/copy, "Export as AI memory file" (.md), search that understands sentences with
+  removable chips, Siri/Shortcuts actions and an Android shortcut. See docs/AI_MEMORY.md.
 - Store docs in store/ (listing copy, privacy-form answers, device test); PRIVACY.md hosted on a
   free Render static site; CI.
 
@@ -57,12 +60,41 @@ Advice kept: lead with saving and sorting, not the wallet (the wallet competes w
 Google password managers). Say plainly that a lost phone means lost data without a backup.
 
 
+4b. PROGRESS — 8 DECEMBER 2026: "FORWARD BECOMES YOUR AI'S MEMORY"
+-------------------------------------------------------------------
+Why: every AI company locks your memory inside its own assistant; Forward can be the memory
+the user owns and hands to any AI. It also gives people a reason to reopen what they saved.
+Promise kept: Forward itself never calls an AI service; the user shares text like a link.
+Built (all on branch claude/forward-ai-memory, CI checks added):
+- src/memory/contextPack.ts: one privacy filter for everything that goes to an AI (no wallet,
+  hidden, trashed, secrets or file contents); ~12,000-character packs, 400,000 for files.
+- Ask an AI screen (folder ⋯ menu, multi-select "Ask AI", search results); Share / Copy / File.
+- Export as AI memory file (Settings › AI memory, folder ⋯ menu); temp file deleted after
+  sharing, on lock and at launch.
+- src/memory/query.ts: "cafés in Bangalore I saved last month" → place, topic, date, app,
+  kind + keywords, ranked. Offline, reuses the classifier. Chips in Search.
+- FTS5 full-text index: available in SQLCipher on both phones but deliberately NOT added
+  (search already runs in memory; a migration would add risk for no gain). See AI_MEMORY.md.
+- Smart answers on this phone (Apple Foundation Models / Gemini Nano): Settings switch and JS
+  done; native module modules/forward-ondevice-ai written but EXCLUDED from autolinking until
+  tested on phones (Android also needs minSdk 26). Never a cloud model.
+- iOS App Intents (Search Forward, Save to Forward, Open folder) via plugins/withAppIntents.js;
+  Android App Shortcut + App Action via plugins/withAndroidShortcuts.js; forward://search,
+  save, folder links handled after unlock ("save" asks to confirm).
+- Android AppFunctions (Gemini): not built; publishing to Gemini is still a private preview.
+- "Visible to assistants" (Spotlight/system index per folder): not built; would need
+  SECURITY/PRIVACY/store-form updates first.
+- Tests: 194 → 265.
+
 5. TECHNICAL MAP
 ----------------
 Expo SDK 55, TypeScript, SQLCipher, expo-share-intent pinned to 6.1.1 (Android patch in
-patches/), no backend. ~194 unit tests (npm test) + typecheck. Expo account prasadaamals-team.
+patches/), no backend. 265 unit tests (npm test) + typecheck. Expo account prasadaamals-team.
 An Android APK was built on Expo (20 Nov); reminders need a fresh native build.
-Not yet tested on a real phone: share sheet, reminders permission/notification, App Group.
+Not yet tested on a real phone: share sheet, reminders permission/notification, App Group,
+and everything in the AI memory feature (device table in store/RELEASE_CHECKLIST.md).
+The iOS App Intents Swift file has never been compiled: if an iOS build fails on
+ForwardAppIntents.swift, set withAppIntents "enabled": false in app.json and rebuild.
 
 
 6. FOUNDER ACTIONS STILL OPEN
@@ -72,6 +104,10 @@ Not yet tested on a real phone: share sheet, reminders permission/notification, 
 - Google Play's closed test: 12 testers for 14 days per new app — recruit 15-20 testers.
 - Real-phone test of the share sheet and reminders.
 - Support email currently the founder's Gmail (in PRIVACY.md); switch when a domain is bought.
+- AI memory: review branch claude/forward-ai-memory, run the "Device test: AI memory" table,
+  then merge. Decide on docs/AI_MEMORY.md Phase 4 (desktop companion? relay server: yes/no).
+- To switch on Smart answers: follow modules/forward-ondevice-ai/README.md on a Mac /
+  Android Studio and test on an iPhone 15 Pro or newer and a Pixel 9 or newer.
 
 
 7. MARKETING

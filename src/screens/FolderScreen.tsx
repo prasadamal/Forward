@@ -327,7 +327,7 @@ export default function FolderScreen() {
 
       {selecting ? (
         <View style={[styles.selectionBar, { backgroundColor: c.elevated, borderColor: c.border }]}>
-          <Txt variant="bodyStrong" style={{ flex: 1 }}>
+          <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
             {selected.length} selected
           </Txt>
           {folderId === TRASH ? (

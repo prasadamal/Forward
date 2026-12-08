@@ -36,6 +36,13 @@ passwords and secret notes. Plus the silly memes.
   confirm it's you, and copying one clears the clipboard after 45 seconds.
 - **Locked by default.** 6-digit PIN or password, Face ID or fingerprint, auto-lock,
   screenshot blocking and a blurred app-switcher preview.
+- **Your AI's memory, on your terms.** "Ask an AI" turns a folder, a search or a few items
+  into text you see first and then share with ChatGPT, Claude, Gemini or anything else;
+  "Export as AI memory file" makes a `.md` file for a Claude or ChatGPT Project. Search
+  understands sentences ("cafés in Bangalore I saved last month", "that trek video from
+  Instagram") offline, and Siri, Shortcuts and Android shortcuts can open Forward's search.
+  Forward itself never calls an AI service, and cards, passwords and hidden items never go
+  out. See [docs/AI_MEMORY.md](docs/AI_MEMORY.md).
 - **Yours, and only yours.** No account, no server, no analytics. Encrypted backups are a
   single file you keep wherever you like.
 
@@ -125,14 +132,18 @@ Checked against the store rules in force in October 2026:
 ## Development
 
 ```bash
-npm test           # 179 unit tests (classifier, URL tools, folder tree, repository on sql.js,
-                   # keyring, backups, share parsing, ingestion pipeline, wallet utils)
+npm test           # 265 unit tests (classifier, URL tools, folder tree, repository on sql.js,
+                   # keyring, backups, share parsing, ingestion pipeline, wallet utils,
+                   # Context Packs, the search-sentence understander, assistant links)
 npm run typecheck  # TypeScript, strict
 ```
 
 ```
 App.tsx                 Lock-gated shell: onboarding → lock screen → app; share intake; auto-lock
-plugins/                Local config plugin (share extension display name)
+plugins/                Local config plugins (share extension name, Siri/Shortcuts App Intents,
+                        Android app shortcuts)
+modules/                forward-ondevice-ai: on-device model bridge (not linked yet, see its README)
+docs/                   AI_MEMORY.md: the AI memory feature and the remote-assistant decision
 patches/                expo-share-intent: keep the sending app's title & captions on Android
 src/
   types/                Data model: items, folders, settings, incoming shares
@@ -144,6 +155,8 @@ src/
   store/                Zustand stores (vault, prefs), selectors, in-memory image cache
   share/                Share-sheet intake hook
   wallet/               Card and password utilities
+  memory/               Context Packs, AI memory files, search-sentence understander, smart answers
+  assistant/            forward:// links used by Siri, Shortcuts and Android shortcuts
   screens/, ui/, theme/ Screens, components and design tokens
 ```
 

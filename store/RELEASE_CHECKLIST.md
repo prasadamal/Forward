@@ -5,7 +5,7 @@ What is already done in the repository, and what only the owner can do. Work top
 ## Done in the repository
 
 - [x] App ID `com.prasadamal.forward` on both platforms; Expo SDK 55 (Android API 36, Xcode 26).
-- [x] CI on every push and pull request: typecheck, 179+ unit tests, Android and iOS bundles,
+- [x] CI on every push and pull request: typecheck, 265 unit tests, Android and iOS bundles,
       native project generation including the iOS share extension.
 - [x] Privacy policy text (`PRIVACY.md`) and a workflow that publishes it as a web page.
 - [x] In-app link to the policy (Settings › Privacy & security).
@@ -53,3 +53,30 @@ These need real hardware; none of them can be checked in CI.
 | 13 | Force-quit while a file is open in another app, relaunch | No decrypted copies left behind (cache is cleared at start) |
 | 14 | Airplane mode: share a link | Saved with a placeholder title; details fill in when back online |
 | 15 | Change the passcode; relaunch | Old passcode refused, new one works |
+
+## Device test: AI memory (added 8 December 2026)
+
+Needs a fresh native build (new Siri actions and Android shortcut). Use a vault with at least
+a dozen saved items in two or three cities, plus one card, one login and one hidden note.
+
+| # | Do | Expect |
+| --- | --- | --- |
+| A1 | Open a city folder › ⋯ › **Ask an AI about this folder** | Preview lists the folder's items with counts; card, login and hidden note are not listed ("N private items stay on your phone") |
+| A2 | Type a question, open **Exact text** | Question at the top, then each item with link, app, folder path, tags, date; no card number, password or hidden text anywhere |
+| A3 | Remove two items with ×, tap **Share**, pick ChatGPT / Claude / Gemini | Counts drop; the AI app opens with the text; Forward does not lock while the share sheet is open |
+| A4 | Tap **Copy**, paste into any notes app | Same text; it is still on the clipboard after a minute (not auto-cleared) |
+| A5 | Long-press 3 items in a folder › **Ask AI** | Preview shows exactly those 3 (minus any private ones) |
+| A6 | Settings › AI memory › **Export as AI memory file**, save to Files / Drive | A file named `forward-memory-all-<date>.md` opens as readable text; upload it to a Claude or ChatGPT Project |
+| A7 | After A6, lock Forward, reopen; check the app's cache with a file manager if you can | No `memory` folder left behind |
+| A8 | Search "cafés in Bangalore I saved last month" (use your own city) | Chips 📍 city · 🍽️ Food · 🗓️ Last month; matching items, café titles first |
+| A9 | Tap the 🗓️ chip | Chip disappears; older items appear too; **Reset** brings it back |
+| A10 | Search "trek video from instagram", "pdf from whatsapp", "pottery wheel" | Chips for what was understood; the last one behaves like the old search |
+| A11 | Search results › **Ask an AI** | Preview opens with the search as the question |
+| A12 | Settings › **Smart answers on this phone** | Says "Not available on this phone yet" and can't be switched on (the module is not linked in this build) |
+| A13 | iPhone: Shortcuts app › add "Search Forward"; also say "Hey Siri, search Forward" | Forward opens, asks for PIN / Face ID if locked, then Search |
+| A14 | iPhone: run "Save to Forward" with text "Truffles Koramangala burgers" | After unlock, Forward asks "Save to Forward?"; Save files it under Bangalore › Food |
+| A15 | iPhone: run "Open folder in Forward" with "Bangalore" | That folder opens (a name with no folder opens Search instead) |
+| A16 | Android: long-press the Forward icon › **Search** | Forward opens (lock first), then Search |
+| A17 | iPhone: type `forward://search?q=goa` in Safari's address bar. Android (with a computer): `adb shell am start -a android.intent.action.VIEW -d "forward://search?q=goa"` | Forward opens (lock first), then Search with "goa" filled in |
+| A18 | Same way, open `forward://save?text=test` while Forward is locked | Unlock first, then the confirm dialog; Cancel saves nothing |
+| A19 | iPhone: search Spotlight for a saved item's title | Nothing from Forward appears (no system index) |
