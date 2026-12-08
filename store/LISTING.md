@@ -38,6 +38,12 @@ FOLDERS AS DEEP AS YOU LIKE
 Nest folders without limit, keep an item in several folders, and let any folder collect items
 that mention its keywords.
 
+BILLS AND SUBSCRIPTIONS, NEVER LATE
+Netflix, rent, electricity, your credit card bill: add each in a few taps and Forward reminds
+you before it's due. One tap marks it paid and moves it to next month. Free trials warn you
+before they start charging, auto-pay bills tick themselves off, and you see what you spend a
+month. Every streaming subscription gets a "Want to watch" list.
+
 SEARCH IN YOUR OWN WORDS
 Type "cafés in Bangalore I saved last month" or "that trek video from Instagram". Forward
 understands the place, topic, app and date, on your phone, and shows what it understood.
@@ -82,6 +88,7 @@ an encrypted vault, and a wallet for cards, logins and secure notes.
 6. Wallet with one demo card (use a made-up number).
 7. Search for "cafés in Bangalore last month" with the 📍 🍽️ 🗓️ chips showing.
 8. The "Ask an AI" preview with a question typed in.
+9. The Bills tab with a monthly total and a few bills due this week.
 
 Play needs 2 to 8 phone screenshots, a 512×512 icon and a 1024×500 feature graphic.
 The App Store needs 6.9-inch iPhone screenshots; add 13-inch iPad ones because

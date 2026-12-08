@@ -69,6 +69,12 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
   That site learns that someone fetched the link, just as when you open it.
 - **Sharing out / opening files** decrypts the file to a temporary file in the app cache for
   the share sheet or video player. It is deleted when you're done and again on lock.
+- **Bills and subscriptions** (names, amounts, due dates, which card pays them, payment
+  history) live in the same encrypted vault and go into encrypted backups. Only a card's
+  vault id is linked, never its number. Bills are never put into Context Packs or AI memory
+  files. Their reminders are local notifications scheduled on the phone; by default the text
+  is generic ("A payment you track in Forward is due tomorrow") because the lock screen is not
+  private. Showing the name and amount is a setting, off by default.
 - **Ask an AI and AI memory files.** Forward never sends anything to an AI service. "Ask an
   AI" builds a Markdown text (a Context Pack) that you see in full before you share or copy
   it; "Export as AI memory file" writes the same kind of text to a `.md` file in the app cache,

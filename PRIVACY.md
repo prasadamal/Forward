@@ -19,8 +19,8 @@ the people who make Forward, can't see anything you save.
 ## What Forward stores, and where
 
 Everything you add to Forward stays on your phone, inside an encrypted database (AES-256,
-SQLCipher). That includes links, notes, images, videos and files, folders, cards, logins and
-secure notes. The encryption key is protected by your passcode and by your phone's secure
+SQLCipher). That includes links, notes, images, videos and files, folders, cards, logins,
+secure notes, and the bills and subscriptions you track (names, amounts and due dates). The encryption key is protected by your passcode and by your phone's secure
 hardware (the iOS Keychain or the Android Keystore). None of it is sent to us.
 
 ## What leaves your phone, and when
@@ -53,10 +53,12 @@ You choose photos and files in the system pickers, which pass on only what you p
 turn on Face ID or fingerprint unlock, your phone does the check; Forward never receives
 biometric data.
 
-If you set a reminder on something you saved, Forward asks to send notifications. Reminders
-are scheduled on your phone, not on a server. The notification only says that you asked to be
-reminded about something; it never shows what the item is. You can turn notifications off in
-your phone's settings, and reminders still appear inside Forward.
+If you set a reminder on something you saved, or add a bill or subscription, Forward asks to
+send notifications. Reminders are scheduled on your phone, not on a server. A reminder on a
+saved item only says that you asked to be reminded about something; it never shows what the
+item is. A bill reminder says a payment is due, without the bill's name or amount, unless you
+turn on Settings › Bills › Show names in bill reminders. You can turn notifications off in
+your phone's settings, and everything still appears inside Forward.
 
 ## What we receive
 

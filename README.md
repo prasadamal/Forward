@@ -36,6 +36,12 @@ passwords and secret notes. Plus the silly memes.
   confirm it's you, and copying one clears the clipboard after 45 seconds.
 - **Locked by default.** 6-digit PIN or password, Face ID or fingerprint, auto-lock,
   screenshot blocking and a blurred app-switcher preview.
+- **Bills and subscriptions.** Netflix, rent, electricity, credit-card due dates and free
+  trials in a Bills tab: add one from a tile in a few taps, get a reminder before it's due,
+  and tick it off with one tap (the next due date moves on by itself, and Undo is right
+  there). Auto-pay bills mark themselves paid, free trials warn you before they start
+  charging, and you see what you spend a month. Each streaming subscription has a
+  **Want to watch** list; Netflix, Prime Video or JioHotstar links you save land in it.
 - **Your AI's memory, on your terms.** "Ask an AI" turns a folder, a search or a few items
   into text you see first and then share with ChatGPT, Claude, Gemini or anything else;
   "Export as AI memory file" makes a `.md` file for a Claude or ChatGPT Project. Search
@@ -132,9 +138,10 @@ Checked against the store rules in force in October 2026:
 ## Development
 
 ```bash
-npm test           # 265 unit tests (classifier, URL tools, folder tree, repository on sql.js,
+npm test           # 295 unit tests (classifier, URL tools, folder tree, repository on sql.js,
                    # keyring, backups, share parsing, ingestion pipeline, wallet utils,
-                   # Context Packs, the search-sentence understander, assistant links)
+                   # Context Packs, the search-sentence understander, assistant links,
+                   # bills: due dates, totals, reminders, watch lists)
 npm run typecheck  # TypeScript, strict
 ```
 
@@ -157,6 +164,7 @@ src/
   wallet/               Card and password utilities
   memory/               Context Packs, AI memory files, search-sentence understander, smart answers
   assistant/            forward:// links used by Siri, Shortcuts and Android shortcuts
+  bills/                Bills & subscriptions: due dates, totals, reminders, Want to watch
   screens/, ui/, theme/ Screens, components and design tokens
 ```
 

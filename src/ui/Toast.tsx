@@ -1,35 +1,43 @@
 import React, { useEffect } from 'react';
-import { Animated, StyleSheet } from 'react-native';
+import { Animated, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { create } from 'zustand';
 import { radius, space, useTheme } from '../theme';
 import { IconName, Txt } from './primitives';
 
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 interface ToastState {
   message: string | null;
   icon: IconName;
+  action: ToastAction | null;
   seq: number;
-  show: (message: string, icon?: IconName) => void;
+  show: (message: string, icon?: IconName, action?: ToastAction) => void;
   hide: () => void;
 }
 
 export const useToast = create<ToastState>(set => ({
   message: null,
   icon: 'checkmark-circle',
+  action: null,
   seq: 0,
-  show: (message, icon = 'checkmark-circle') => set(s => ({ message, icon, seq: s.seq + 1 })),
-  hide: () => set({ message: null }),
+  show: (message, icon = 'checkmark-circle', action) => set(s => ({ message, icon, action: action ?? null, seq: s.seq + 1 })),
+  hide: () => set({ message: null, action: null }),
 }));
 
-export function toast(message: string, icon?: IconName): void {
-  useToast.getState().show(message, icon);
+/** A short message. With an action (e.g. Undo) it stays a little longer and can be tapped. */
+export function toast(message: string, icon?: IconName, action?: ToastAction): void {
+  useToast.getState().show(message, icon, action);
 }
 
 export function ToastHost() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const { message, icon, seq, hide } = useToast();
+  const { message, icon, action, seq, hide } = useToast();
   const opacity = React.useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -38,14 +46,14 @@ export function ToastHost() {
     Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }).start();
     const t = setTimeout(() => {
       Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => hide());
-    }, 2600);
+    }, action ? 5000 : 2600);
     return () => clearTimeout(t);
-  }, [seq, message, hide, opacity]);
+  }, [seq, message, action, hide, opacity]);
 
   if (!message) return null;
   return (
     <Animated.View
-      pointerEvents="none"
+      pointerEvents={action ? 'box-none' : 'none'}
       accessibilityLiveRegion="polite"
       style={[
         styles.toast,
@@ -56,6 +64,21 @@ export function ToastHost() {
       <Txt variant="caption" color={c.bg} style={{ flexShrink: 1 }}>
         {message}
       </Txt>
+      {action ? (
+        <Pressable
+          onPress={() => {
+            hide();
+            action.run();
+          }}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+        >
+          <Txt variant="bodyStrong" color={c.bg} style={{ textDecorationLine: 'underline' }}>
+            {action.label}
+          </Txt>
+        </Pressable>
+      ) : null}
     </Animated.View>
   );
 }

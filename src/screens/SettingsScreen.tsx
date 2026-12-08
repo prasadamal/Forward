@@ -181,6 +181,20 @@ export default function SettingsScreen() {
           </Section>
 
           <Section
+            title="Bills"
+            footer="Bill reminders come a few days before and on the due day, at 9 am. Your lock screen isn’t private, so by default they only say “A payment is due tomorrow”."
+          >
+            <ListRow
+              title="Show names in bill reminders"
+              subtitle="e.g. “Netflix · ₹649 is due tomorrow”"
+              icon="notifications-outline"
+              switchValue={settings.billDetailsInNotifications}
+              onSwitch={v => void updateSettings({ billDetailsInNotifications: v })}
+              last
+            />
+          </Section>
+
+          <Section
             title="AI memory"
             footer="Forward never sends anything to an AI service. A memory file is a Markdown file you can upload to a Claude or ChatGPT project. Cards, passwords, hidden items and the contents of photos and files are always left out."
           >

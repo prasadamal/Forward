@@ -26,6 +26,9 @@ import { useReveal } from '../ui/useReveal';
 import { formatCardNumber } from '../wallet/cards';
 import { toast } from '../ui/Toast';
 import { ReminderCard, ReminderSheet } from '../ui/Reminder';
+import { ChoiceSheet } from '../ui/ChoiceSheet';
+import { serviceByKey, WATCH_SERVICES } from '../bills/services';
+import { isWatched, watchServiceOf } from '../bills/watch';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'Item'>;
@@ -90,6 +93,10 @@ export default function ItemScreen() {
   const setItemFolders = useVault(s => s.setItemFolders);
   const refileItem = useVault(s => s.refileItem);
   const createFolder = useVault(s => s.createFolder);
+  const bills = useVault(s => s.bills);
+  const setWatch = useVault(s => s.setWatch);
+  const setWatched = useVault(s => s.setWatched);
+  const [watchPick, setWatchPick] = React.useState(false);
   const { ensure, prompt } = useReveal('Show secret details');
   const [secret, setSecret] = useState<ItemSecret | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -109,6 +116,7 @@ export default function ItemScreen() {
   }
 
   const wallet = isWalletType(item.type);
+  const watchService = watchServiceOf(item);
   const protectedItem = wallet || item.sensitive;
 
   const reveal = async () => {
@@ -162,6 +170,10 @@ export default function ItemScreen() {
       { label: 'Edit', run: () => void edit() },
       { label: 'Move to folders…', run: () => setPicking(true) },
     ];
+    if (!wallet && !item.sensitive) {
+      if (item.meta.watch) actions.push({ label: 'Remove from watch list', run: () => void setWatch(item.id, null) });
+      else if (!watchService) actions.push({ label: 'Want to watch on…', run: () => setWatchPick(true) });
+    }
     if (!wallet) {
       actions.push({
         label: 'Sort automatically',
@@ -191,6 +203,11 @@ export default function ItemScreen() {
 
   const link = item.meta.link;
   const media = item.meta.media;
+  const watchDef = serviceByKey(watchService);
+  const subscribedTo = new Set(bills.filter(b => !b.ended && b.service).map(b => b.service!));
+  const watchChoices = [...WATCH_SERVICES]
+    .sort((a, b) => Number(subscribedTo.has(b.key)) - Number(subscribedTo.has(a.key)))
+    .map(s => ({ value: s.key, label: `${s.emoji} ${s.name}`, subtitle: subscribedTo.has(s.key) ? 'You track this subscription' : undefined }));
   const card = item.meta.card;
   const login = item.meta.login;
   const showContent = !item.sensitive || revealed;
@@ -233,6 +250,24 @@ export default function ItemScreen() {
       />
       <Scroll>
         <ReminderCard item={item} onChange={() => setReminding(true)} />
+        {watchDef && !wallet && !item.sensitive ? (
+          <View style={[styles.watchCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <Text style={{ fontSize: 20 }}>🍿</Text>
+            <Pressable style={{ flex: 1 }} onPress={() => nav.navigate('Watchlist', { service: watchDef.key })} accessibilityRole="button">
+              <Txt variant="bodyStrong">{isWatched(item) ? `Watched on ${watchDef.name}` : `Want to watch on ${watchDef.name}`}</Txt>
+              <Txt variant="small" color={c.textSecondary}>
+                See the whole list
+              </Txt>
+            </Pressable>
+            <Button
+              title={isWatched(item) ? 'Not yet' : 'Watched'}
+              icon={isWatched(item) ? 'arrow-undo-outline' : 'checkmark'}
+              compact
+              variant="secondary"
+              onPress={() => void setWatched(item.id, !isWatched(item))}
+            />
+          </View>
+        ) : null}
         {/* ── Wallet: card ── */}
         {item.type === 'card' && card ? (
           <View style={{ marginBottom: space.lg }}>
@@ -466,12 +501,31 @@ export default function ItemScreen() {
         onClose={() => setPicking(false)}
       />
       <ReminderSheet item={item} visible={reminding} onClose={() => setReminding(false)} />
+      <ChoiceSheet
+        visible={watchPick}
+        title="Want to watch on…"
+        choices={watchChoices}
+        value={watchService ?? ''}
+        onChoose={key => {
+          void setWatch(item.id, key).then(() => toast(`On your ${serviceByKey(key)?.name ?? ''} list`, 'film-outline'));
+        }}
+        onClose={() => setWatchPick(false)}
+      />
       {prompt}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  watchCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: space.lg,
+  },
   titleRow: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', marginBottom: space.lg },
   badges: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm, flexWrap: 'wrap' },
   hero: { width: '100%', borderRadius: radius.lg, marginBottom: space.lg },

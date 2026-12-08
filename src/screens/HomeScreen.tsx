@@ -14,6 +14,9 @@ import { ItemRow } from '../ui/items';
 import { FolderTile } from '../ui/folders';
 import { AddSheet } from '../ui/AddSheet';
 import { RemindersSection } from '../ui/Reminder';
+import { BillsDueSection } from '../ui/bills';
+import { dueSoon } from '../bills/plan';
+import { useBillDone } from '../bills/useBillDone';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Filter = 'all' | Extract<ItemType, 'link' | 'image' | 'video' | 'note' | 'file'>;
@@ -38,6 +41,9 @@ export default function HomeScreen() {
   const dismissNotice = useVault(s => s.dismissNotice);
   const [filter, setFilter] = useState<Filter>('all');
   const [addOpen, setAddOpen] = useState(false);
+  const bills = useVault(s => s.bills);
+  const billsDue = useMemo(() => dueSoon(bills, Date.now()), [bills]);
+  const billDone = useBillDone();
 
   const inboxCount = useMemo(() => items.filter(i => i.folderIds.length === 0).length, [items]);
   const topFolders = useMemo(
@@ -95,6 +101,13 @@ export default function HomeScreen() {
           />
         </View>
       ) : null}
+
+      <BillsDueSection
+        bills={billsDue}
+        onOpen={id => nav.navigate('BillEdit', { billId: id })}
+        onDone={billDone}
+        onSeeAll={() => nav.navigate('Tabs', { screen: 'Bills' })}
+      />
 
       <RemindersSection onOpen={id => nav.navigate('Item', { itemId: id })} />
 

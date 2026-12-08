@@ -43,7 +43,7 @@ const SECTIONS: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'shield-checkmark-outline',
     title: 'Permissions',
-    body: 'No contacts, location, camera or storage permissions. Photos and files are picked with the system pickers, which only hand over what you choose. Notifications are asked for only when you set a reminder, and they never show what the item is.',
+    body: 'No contacts, location, camera or storage permissions. Photos and files are picked with the system pickers, which only hand over what you choose. Notifications are asked for only when you set a reminder or add a bill. They never show what the item is, and bill reminders only show the bill’s name if you turn that on.',
   },
   {
     icon: 'key-outline',

@@ -5,7 +5,7 @@ What is already done in the repository, and what only the owner can do. Work top
 ## Done in the repository
 
 - [x] App ID `com.prasadamal.forward` on both platforms; Expo SDK 55 (Android API 36, Xcode 26).
-- [x] CI on every push and pull request: typecheck, 265 unit tests, Android and iOS bundles,
+- [x] CI on every push and pull request: typecheck, 295 unit tests, Android and iOS bundles,
       native project generation including the iOS share extension.
 - [x] Privacy policy text (`PRIVACY.md`) and a workflow that publishes it as a web page.
 - [x] In-app link to the policy (Settings › Privacy & security).
@@ -80,3 +80,28 @@ a dozen saved items in two or three cities, plus one card, one login and one hid
 | A17 | iPhone: type `forward://search?q=goa` in Safari's address bar. Android (with a computer): `adb shell am start -a android.intent.action.VIEW -d "forward://search?q=goa"` | Forward opens (lock first), then Search with "goa" filled in |
 | A18 | Same way, open `forward://save?text=test` while Forward is locked | Unlock first, then the confirm dialog; Cancel saves nothing |
 | A19 | iPhone: search Spotlight for a saved item's title | Nothing from Forward appears (no system index) |
+
+## Device test: Bills and subscriptions (added 8 December 2026)
+
+Needs a fresh build (database version 2). Test on a phone that already has a Forward vault,
+so the upgrade is tested too.
+
+| # | Do | Expect |
+| --- | --- | --- |
+| B1 | Open the app on a phone with an existing vault | Unlocks normally, all items still there, a new **Bills** tab |
+| B2 | Bills › + › Netflix; type 649, tap a date 2 days from now; Save | Asked for notifications (first time only); Netflix shows under "Next 7 days", "Due in 2 days", ₹649; monthly total shows ₹649 |
+| B3 | Add Rent (monthly, a date 3 days ago) | Shows under **Overdue** in red; also on Home under "Due soon" |
+| B4 | Tap ✓ on Rent | Toast "Rent paid · next …" with **Undo**; it moves to next month. Tap Undo: it comes back as overdue |
+| B5 | Add an electricity bill due on the 31st | Calendar note says "the last day in shorter months"; after marking paid in Jan it goes to 28/29 Feb, then 31 Mar |
+| B6 | Add a Free trial ending in 3 days | "Free trial ends in 3 days"; ✓ asks "I cancelled it / Keeping it"; Keeping it turns it into a monthly subscription |
+| B7 | Add a bill with "Pays automatically" due yesterday; lock and unlock | It is marked paid by itself ("automatically" in its history) and shows the next date |
+| B8 | Add a Credit card bill; pick a card from your Wallet | Named after the card (e.g. "HDFC ••4242 bill"); no card number anywhere |
+| B9 | Set a bill's reminder to "1 day before" with tomorrow's date; wait until 9 am, phone locked | Notification "A payment you track in Forward is due today/tomorrow" with no name; tapping it asks for unlock, then opens the bill |
+| B10 | Settings › Bills › Show names in bill reminders, repeat B9 | Notification shows the name and amount |
+| B11 | Netflix bill › "Want to watch on Netflix" › add "Kohrra" | Listed under "To watch"; also in Folders › Watchlist › Netflix; Bills tab "What to watch" shows it |
+| B12 | Share a netflix.com link into Forward | It appears on the Netflix watch list by itself; open it › "Watched" moves it to Watched |
+| B13 | Any saved item › ⋯ › Want to watch on… › Prime Video | Card "Want to watch on Prime Video" on the item; appears on that list |
+| B14 | Watch list › "Ask an AI what to watch" | Ask-an-AI preview with the list and a question |
+| B15 | Export a backup, erase, restore it | Bills, payment history and watch lists come back; no duplicate on a second restore |
+| B16 | Ask an AI about any folder, Exact text | No bill names or amounts anywhere (bills are never shared) |
+| B17 | Erase vault | No bill reminders fire afterwards |
