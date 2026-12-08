@@ -9,7 +9,7 @@ import { FileTooLargeError, INLINE_MAX_BYTES, MAX_FILE_BYTES, PreparedImage } fr
 export type IngestOutcome =
   | { status: 'saved'; itemId: string; type: ItemType }
   | { status: 'duplicate'; itemId: string; type: ItemType }
-  | { status: 'failed'; reason: string; name?: string };
+  | { status: 'failed'; reason: string; name?: string; /** For 'too-large': the limit crossed. */ limit?: number };
 
 /** Platform services, injected so the pipeline can be tested without native modules. */
 export interface IngestDeps {
@@ -48,10 +48,11 @@ async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string):
   const file = draft.file;
   // Big videos and files are stored in pieces after the item exists (see below).
   const fileSize = file && draft.type !== 'image' ? (file.size ?? deps.fileSize(file.uri)) : undefined;
-  const streamed = !!file && draft.type !== 'image' && fileSize !== undefined && fileSize > INLINE_MAX_BYTES;
+  // Unknown size: stream it too, so nothing big is ever read whole by accident.
+  const streamed = !!file && draft.type !== 'image' && (fileSize === undefined || fileSize > INLINE_MAX_BYTES);
   if (file && fileSize !== undefined && fileSize > MAX_FILE_BYTES) {
     deps.deleteImportedCopy(file.uri);
-    return { status: 'failed', reason: 'too-large', name: file.name };
+    return { status: 'failed', reason: 'too-large', name: file.name, limit: MAX_FILE_BYTES };
   }
   if (file && !streamed) {
     try {
@@ -67,8 +68,8 @@ async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string):
         });
       }
     } catch (e) {
-      const reason = e instanceof FileTooLargeError ? 'too-large' : 'unreadable';
-      return { status: 'failed', reason, name: file.name };
+      if (e instanceof FileTooLargeError) return { status: 'failed', reason: 'too-large', name: file.name, limit: e.limit };
+      return { status: 'failed', reason: 'unreadable', name: file.name };
     } finally {
       deps.deleteImportedCopy(file.uri);
     }
@@ -108,7 +109,8 @@ async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string):
       await repo.putBlobParts(item.id, 'original', { mime: file.mimeType, width: file.width, height: file.height }, deps.readFileChunks(file.uri));
     } catch (e) {
       await repo.deleteItems([item.id]);
-      return { status: 'failed', reason: e instanceof FileTooLargeError ? 'too-large' : 'unreadable', name: file.name };
+      if (e instanceof FileTooLargeError) return { status: 'failed', reason: 'too-large', name: file.name, limit: e.limit };
+      return { status: 'failed', reason: 'unreadable', name: file.name };
     } finally {
       deps.deleteImportedCopy(file.uri);
     }

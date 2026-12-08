@@ -5,7 +5,7 @@ What is already done in the repository, and what only the owner can do. Work top
 ## Done in the repository
 
 - [x] App ID `com.prasadamal.forward` on both platforms; Expo SDK 55 (Android API 36, Xcode 26).
-- [x] CI on every push and pull request: typecheck, 295 unit tests, Android and iOS bundles,
+- [x] CI on every push and pull request: typecheck, 309 unit tests, Android and iOS bundles,
       native project generation including the iOS share extension.
 - [x] Privacy policy text (`PRIVACY.md`) and a workflow that publishes it as a web page.
 - [x] In-app link to the policy (Settings › Privacy & security).

@@ -22,7 +22,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'Forwarded'>;
 
 function failureText(o: Extract<IngestOutcome, { status: 'failed' }>): string {
-  if (o.reason === 'too-large') return `${o.name ?? 'File'} is larger than ${formatBytes(MAX_FILE_BYTES)}.`;
+  if (o.reason === 'too-large') return `${o.name ?? 'File'} is larger than ${formatBytes(o.limit ?? MAX_FILE_BYTES)}.`;
   if (o.reason === 'unreadable') return `${o.name ?? 'A file'} couldn’t be read.`;
   return `${o.name ?? 'Something'} couldn’t be saved.`;
 }

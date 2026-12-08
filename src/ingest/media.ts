@@ -2,7 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { StoredBlob } from '../types';
 import { newId } from '../utils/ids';
-import { FileTooLargeError, MAX_FILE_BYTES, PART_BYTES, PreparedImage } from './mediaTypes';
+import { FileTooLargeError, MAX_FILE_BYTES, MAX_WHOLE_READ_BYTES, PART_BYTES, PreparedImage } from './mediaTypes';
 
 export { FileTooLargeError, MAX_FILE_BYTES };
 export type { PreparedImage };
@@ -30,9 +30,10 @@ export function fileSize(uri: string): number | undefined {
 
 export async function readFileBytes(uri: string): Promise<Uint8Array> {
   const size = fileSize(uri);
-  if (size !== undefined && size > MAX_FILE_BYTES) throw new FileTooLargeError(size);
+  // Whole-file reads are for photos and small files only; big ones go through readFileChunks.
+  if (size !== undefined && size > MAX_WHOLE_READ_BYTES) throw new FileTooLargeError(size, MAX_WHOLE_READ_BYTES);
   const bytes = await new File(uri).bytes();
-  if (bytes.length > MAX_FILE_BYTES) throw new FileTooLargeError(bytes.length);
+  if (bytes.length > MAX_WHOLE_READ_BYTES) throw new FileTooLargeError(bytes.length, MAX_WHOLE_READ_BYTES);
   return bytes;
 }
 
@@ -41,7 +42,20 @@ export async function readFileBytes(uri: string): Promise<Uint8Array> {
  * to fit in memory at once. Stops with FileTooLargeError past the limit.
  */
 export async function* readFileChunks(uri: string, partBytes = PART_BYTES): AsyncGenerator<Uint8Array> {
-  const handle = new File(uri).open();
+  // The handle opens files for reading and writing. A file we may not write to (read-only
+  // location) is first copied natively into our cache, and that copy is deleted afterwards.
+  let copy: string | undefined;
+  let handle: ReturnType<File['open']>;
+  try {
+    handle = new File(uri).open();
+  } catch {
+    const dir = new Directory(Paths.cache, OPEN_DIR, newId());
+    dir.create({ intermediates: true, idempotent: true });
+    const target = new File(dir, safeName(uri.split('/').pop() || 'import'));
+    new File(uri).copy(target);
+    copy = target.uri;
+    handle = target.open();
+  }
   let total = 0;
   try {
     for (;;) {
@@ -54,6 +68,7 @@ export async function* readFileChunks(uri: string, partBytes = PART_BYTES): Asyn
     }
   } finally {
     handle.close();
+    deleteQuietly(copy);
   }
 }
 

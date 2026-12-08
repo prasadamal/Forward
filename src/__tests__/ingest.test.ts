@@ -131,7 +131,7 @@ describe('ingestShare', () => {
         files: [
           { uri: 'file:///cache/meme.gif', name: 'meme.gif', mimeType: 'image/gif' },
           { uri: 'file:///cache/clip.mp4', name: 'clip.mp4', mimeType: 'video/mp4' },
-          { uri: 'file:///cache/ticket.pdf', name: 'ticket.pdf', mimeType: 'application/pdf' },
+          { uri: 'file:///cache/ticket.pdf', name: 'ticket.pdf', mimeType: 'application/pdf', size: 4 },
         ],
       }),
       deps(),
@@ -144,19 +144,22 @@ describe('ingestShare', () => {
     expect(await folderPathsOf(meme.id)).toEqual(['Memes & Fun']);
     const pdf = items.find(i => i.type === 'file')!;
     expect((await repo.getBlob(pdf.id, 'original'))?.data).toEqual(new Uint8Array([7, 7, 7, 7]));
+    // A video of unknown size is read piece by piece, never whole.
+    const clip = items.find(i => i.type === 'video')!;
+    expect([...(await repo.getBlob(clip.id, 'original'))!.data]).toEqual([1, 2, 3]);
   });
 
-  it('reports files that are too large', async () => {
+  it('reports photos that are too large to read, with the limit', async () => {
     const outcomes = await ingestShare(
-      share({ files: [{ uri: 'file:///cache/huge.mov', name: 'huge.mov', mimeType: 'video/quicktime' }] }),
+      share({ files: [{ uri: 'file:///cache/huge.gif', name: 'huge.gif', mimeType: 'image/gif' }] }),
       deps({
-        readFileBytes: async () => {
-          throw new FileTooLargeError(99_000_000);
+        prepareImage: async () => {
+          throw new FileTooLargeError(99_000_000, 50 * 1024 * 1024);
         },
       }),
     );
-    expect(outcomes).toEqual([{ status: 'failed', reason: 'too-large', name: 'huge.mov' }]);
-    expect(deleted).toEqual(['file:///cache/huge.mov']);
+    expect(outcomes).toEqual([{ status: 'failed', reason: 'too-large', name: 'huge.gif', limit: 50 * 1024 * 1024 }]);
+    expect(deleted).toEqual(['file:///cache/huge.gif']);
     expect(await repo.listItems()).toEqual([]);
   });
 
@@ -188,7 +191,7 @@ describe('big files', () => {
       share({ files: [{ uri: 'file:///cache/huge.mkv', mimeType: 'video/x-matroska', name: 'huge.mkv', size: 600 * 1024 * 1024 }] }),
       deps(),
     );
-    expect(o).toEqual({ status: 'failed', reason: 'too-large', name: 'huge.mkv' });
+    expect(o).toEqual({ status: 'failed', reason: 'too-large', name: 'huge.mkv', limit: 500 * 1024 * 1024 });
     expect(deleted).toContain('file:///cache/huge.mkv');
     expect(await repo.listItems()).toEqual([]);
   });

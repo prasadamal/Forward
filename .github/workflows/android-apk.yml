@@ -17,6 +17,10 @@ on:
     branches: [claude/forward-ai-memory]
     paths-ignore: ['**.md', 'docs/**', 'store/**', 'PROMPT_ME.txt']
 
+# It only needs to read the code.
+permissions:
+  contents: read
+
 concurrency:
   group: apk-${{ github.ref }}
   cancel-in-progress: true

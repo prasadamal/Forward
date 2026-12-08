@@ -123,11 +123,16 @@ Built (branch claude/forward-ai-memory):
   (@account · caption), Home grouped by Today / Yesterday / This week…
 - APKs: .github/workflows/android-apk.yml builds a debug-signed arm64 APK on GitHub for free
   (do NOT use Expo/EAS builds: their free quota is small).
+- Review pass: photos (incl. GIFs) are still read whole, so they keep a 50 MB cap; videos and
+  files of unknown size are always read piece by piece; a file the app can't open for
+  piece-by-piece reading is first copied natively into the cache. Tests: 295 → 309.
+- Known limit: if the app is locked in the middle of saving a very big file, that save fails
+  (nothing half-saved is kept) and the file has to be shared again.
 
 5. TECHNICAL MAP
 ----------------
 Expo SDK 55, TypeScript, SQLCipher, expo-share-intent pinned to 6.1.1 (Android patch in
-patches/), no backend. 295 unit tests (npm test) + typecheck. Expo account prasadaamals-team.
+patches/), no backend. 309 unit tests (npm test) + typecheck. Expo account prasadaamals-team.
 An Android APK was built on Expo (20 Nov); reminders need a fresh native build.
 Not yet tested on a real phone: share sheet, reminders permission/notification, App Group,
 and everything in the AI memory and Bills features (device tables in store/RELEASE_CHECKLIST.md).
