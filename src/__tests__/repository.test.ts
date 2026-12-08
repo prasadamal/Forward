@@ -27,7 +27,16 @@ describe('schema', () => {
     expect(v?.user_version).toBe(SCHEMA_VERSION);
     await migrate(db);
     const tables = await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
-    expect(tables.map(t => t.name)).toEqual(['blobs', 'folders', 'item_folders', 'items', 'settings', 'vault_meta']);
+    expect(tables.map(t => t.name)).toEqual([
+      'bill_payments',
+      'bills',
+      'blobs',
+      'folders',
+      'item_folders',
+      'items',
+      'settings',
+      'vault_meta',
+    ]);
   });
 
   it('refuses to open a vault from a newer app version', async () => {
@@ -241,5 +250,64 @@ describe('settings & meta', () => {
     expect(await repo.getMeta('createdAt')).toBeNull();
     await repo.setMeta('createdAt', '123');
     expect(await repo.getMeta('createdAt')).toBe('123');
+  });
+});
+
+describe('bills', () => {
+  const input = {
+    kind: 'subscription' as const,
+    name: '  Netflix ',
+    service: 'netflix',
+    emoji: '🎬',
+    amount: 649,
+    currency: 'INR',
+    cycle: 'monthly' as const,
+    dueAt: 100,
+    anchorDay: 10,
+    remindDays: 2,
+    autopay: false,
+    note: '',
+  };
+
+  it('creates, lists by due date, updates and deletes bills', async () => {
+    const a = await repo.createBill(input);
+    expect(a).toMatchObject({ name: 'Netflix', amount: 649, ended: false, autopay: false, cardItemId: undefined });
+    await repo.createBill({ ...input, name: 'Rent', service: undefined, amount: undefined, dueAt: 50 });
+    expect((await repo.listBills()).map(b => b.name)).toEqual(['Rent', 'Netflix']);
+    await repo.updateBill(a.id, { amount: undefined, autopay: true, name: '', cardItemId: 'card1' });
+    expect(await repo.getBill(a.id)).toMatchObject({ amount: undefined, autopay: true, name: 'Untitled', cardItemId: 'card1' });
+    await repo.deleteBill(a.id);
+    expect(await repo.getBill(a.id)).toBeNull();
+  });
+
+  it('records a payment, moves the due date, and undoes it', async () => {
+    const b = await repo.createBill(input);
+    await repo.recordPayments(b.id, [{ dueAt: 100, paidAt: 90, amount: 649, auto: false }], 200);
+    expect(await repo.getBill(b.id)).toMatchObject({ dueAt: 200, lastPaidAt: 90, ended: false });
+    await repo.recordPayments(b.id, [{ dueAt: 200, paidAt: 190, auto: true }], 300);
+    expect((await repo.listPayments(b.id)).map(p => [p.dueAt, p.auto])).toEqual([
+      [200, true],
+      [100, false],
+    ]);
+    expect(await repo.undoLastPayment(b.id)).toBe(true);
+    expect(await repo.getBill(b.id)).toMatchObject({ dueAt: 200, lastPaidAt: 90 });
+    expect(await repo.undoLastPayment(b.id)).toBe(true);
+    expect(await repo.getBill(b.id)).toMatchObject({ dueAt: 100, lastPaidAt: undefined });
+    expect(await repo.undoLastPayment(b.id)).toBe(false);
+  });
+
+  it('a one-off bill ends when paid, and undo brings it back', async () => {
+    const b = await repo.createBill({ ...input, cycle: 'once' });
+    await repo.recordPayments(b.id, [{ dueAt: 100, paidAt: 90, auto: false }], null);
+    expect(await repo.getBill(b.id)).toMatchObject({ ended: true, dueAt: 100 });
+    await repo.undoLastPayment(b.id);
+    expect(await repo.getBill(b.id)).toMatchObject({ ended: false });
+  });
+
+  it('deleting a bill deletes its payments', async () => {
+    const b = await repo.createBill(input);
+    await repo.recordPayments(b.id, [{ dueAt: 100, paidAt: 90, auto: false }], 200);
+    await repo.deleteBill(b.id);
+    expect(await repo.listPayments()).toEqual([]);
   });
 });

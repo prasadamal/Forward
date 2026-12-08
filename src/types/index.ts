@@ -99,9 +99,17 @@ export interface ReminderMeta {
   at: number;
 }
 
+/** "Want to watch" on a streaming service (key from src/bills/services.ts). */
+export interface WatchMeta {
+  service: string;
+  /** Set once watched; the item stays as a record. */
+  watchedAt?: number;
+}
+
 /** Non-secret structured data. Safe to keep in memory while unlocked. */
 export interface ItemMeta {
   reminder?: ReminderMeta;
+  watch?: WatchMeta;
   link?: LinkMeta;
   media?: MediaMeta;
   card?: CardMeta;
@@ -196,6 +204,8 @@ export interface VaultSettings {
    * (Apple Intelligence, Gemini Nano). Never a cloud model. Off until device-tested.
    */
   smartAnswers: boolean;
+  /** Show the bill's name and amount in its notification. Off: "A payment is due tomorrow". */
+  billDetailsInNotifications: boolean;
 }
 
 export const DEFAULT_SETTINGS: VaultSettings = {
@@ -206,7 +216,54 @@ export const DEFAULT_SETTINGS: VaultSettings = {
   revealNeedsAuth: true,
   clipboardClearSeconds: 45,
   smartAnswers: false,
+  billDetailsInNotifications: false,
 };
+
+// ── Bills & subscriptions ────────────────────────────────────────────────
+
+/** subscription: Netflix, Spotify… · bill: electricity, rent… · card: a credit card's due date · trial: a free trial that will start charging. */
+export type BillKind = 'subscription' | 'bill' | 'card' | 'trial';
+export type BillCycle = 'weekly' | 'monthly' | 'quarterly' | 'yearly' | 'once';
+
+export interface Bill {
+  id: string;
+  kind: BillKind;
+  name: string;
+  /** Known service key (src/bills/services.ts), e.g. "netflix". */
+  service?: string;
+  emoji: string;
+  /** In the currency's main unit (rupees, dollars). Unknown or varying = undefined. */
+  amount?: number;
+  /** ISO 4217 code, e.g. "INR". */
+  currency: string;
+  cycle: BillCycle;
+  /** Next due date: local noon of that day (ms). */
+  dueAt: number;
+  /** Day of month the bill falls on (1–31), so 31 Jan → 28 Feb → 31 Mar doesn't drift. */
+  anchorDay: number;
+  /** Remind this many days before the due date (0 = on the day only). */
+  remindDays: number;
+  /** Paid automatically (card or UPI mandate): Forward marks it paid on the due date. */
+  autopay: boolean;
+  /** Wallet card this bill belongs to (credit card bills) or is paid with. */
+  cardItemId?: string;
+  note: string;
+  /** Finished: a cancelled subscription, an ended trial or a paid one-off bill. */
+  ended: boolean;
+  lastPaidAt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface BillPayment {
+  billId: string;
+  /** The due date this payment settled. */
+  dueAt: number;
+  paidAt: number;
+  amount?: number;
+  /** Recorded automatically for an auto-pay bill. */
+  auto: boolean;
+}
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 

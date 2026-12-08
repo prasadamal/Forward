@@ -9,8 +9,11 @@ import { Item } from '../types';
  */
 
 export const REMINDER_PREFIX = 'forward-reminder:';
-/** iOS keeps at most 64 pending local notifications per app; stay under it, soonest first. */
-export const MAX_SCHEDULED = 60;
+/**
+ * iOS keeps at most 64 pending local notifications per app; stay under it, soonest first.
+ * 40 here plus up to 20 bill reminders (src/bills/plan.ts) leaves headroom.
+ */
+export const MAX_SCHEDULED = 40;
 
 export function reminderId(itemId: string): string {
   return REMINDER_PREFIX + itemId;
