@@ -1,0 +1,54 @@
+name: Android APK
+
+# Builds an installable test APK on GitHub's own servers (free for public
+# repositories), so no Expo/EAS build minutes are used.
+#
+# - Signed with the standard Android debug key from the generated project:
+#   fine for installing on test phones, NOT for the Play Store (that needs your
+#   own upload key and an .aab).
+# - 64-bit ARM only (arm64-v8a), which covers almost every phone sold since 2019
+#   and halves the build time.
+# - Download it from the run page: Actions › Android APK › the latest run ›
+#   Artifacts › Forward-apk (a .zip with the .apk inside).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/forward-ai-memory]
+    paths-ignore: ['**.md', 'docs/**', 'store/**', 'PROMPT_ME.txt']
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+      - name: Name it
+        run: |
+          mkdir -p out
+          mv android/app/build/outputs/apk/release/app-release.apk "out/Forward-${GITHUB_SHA::7}.apk"
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Forward-apk
+          path: out/*.apk
+          retention-days: 14
