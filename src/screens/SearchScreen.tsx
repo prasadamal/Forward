@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
@@ -44,9 +44,15 @@ export default function SearchScreen() {
   const smartAnswersOn = useVault(s => s.settings.smartAnswers);
   const tree = useFolderTree();
   const counts = useFolderCounts();
-  const [query, setQuery] = useState('');
+  const initialQuery = useRoute<RouteProp<RootStackParamList, 'Search'>>().params?.query ?? '';
+  const [query, setQuery] = useState(initialQuery);
   const [removed, setRemoved] = useState<ChipKind[]>([]);
   const [answer, setAnswer] = useState<string | null>(null);
+
+  // An assistant link can open Search again with a new query.
+  useEffect(() => {
+    if (initialQuery) setQuery(initialQuery);
+  }, [initialQuery]);
 
   // A new query starts with every understood part switched on again.
   useEffect(() => setRemoved([]), [query]);

@@ -20,7 +20,7 @@ export type RootStackParamList = {
   Item: { itemId: string };
   EditItem: { itemId?: string; type?: ItemType; folderId?: string };
   Forwarded: { shareId: string };
-  Search: undefined;
+  Search: { query?: string } | undefined;
   FolderEdit: { folderId?: string; parentId?: string | null };
   ImageViewer: { itemId: string };
   VideoPlayer: { itemId: string };
