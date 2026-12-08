@@ -7,7 +7,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
 import { usePrefs } from '../store/prefs';
 import { getSession, hasSession } from '../store/session';
-import { biometricLabel, BiometricSupport, getBiometricSupport } from '../security/biometrics';
+import { biometricLabel, BiometricSupport, capitalize, getBiometricSupport } from '../security/biometrics';
 import { applyScreenCapturePolicy } from '../security/privacy';
 import { formatBytes } from '../utils/encoding';
 import { ThemePreference } from '../types';
@@ -93,7 +93,7 @@ export default function SettingsScreen() {
   const toggleBio = async (on: boolean) => {
     const ok = await setBiometrics(on);
     if (on && !ok) Alert.alert(`Couldn’t turn on ${bioName}`, `Check that ${bioName} is set up in your phone’s settings.`);
-    else toast(on ? `${bioName} unlock on` : `${bioName} unlock off`);
+    else toast(on ? `${capitalize(bioName)} is on` : `${capitalize(bioName)} is off`);
   };
 
   const erase = () =>

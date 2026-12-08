@@ -2,7 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { StoredBlob } from '../types';
 import { newId } from '../utils/ids';
-import { FileTooLargeError, MAX_FILE_BYTES, PreparedImage } from './mediaTypes';
+import { FileTooLargeError, MAX_FILE_BYTES, PART_BYTES, PreparedImage } from './mediaTypes';
 
 export { FileTooLargeError, MAX_FILE_BYTES };
 export type { PreparedImage };
@@ -34,6 +34,27 @@ export async function readFileBytes(uri: string): Promise<Uint8Array> {
   const bytes = await new File(uri).bytes();
   if (bytes.length > MAX_FILE_BYTES) throw new FileTooLargeError(bytes.length);
   return bytes;
+}
+
+/**
+ * Reads a file a piece at a time (for big videos and files), so it never has
+ * to fit in memory at once. Stops with FileTooLargeError past the limit.
+ */
+export async function* readFileChunks(uri: string, partBytes = PART_BYTES): AsyncGenerator<Uint8Array> {
+  const handle = new File(uri).open();
+  let total = 0;
+  try {
+    for (;;) {
+      const bytes = handle.readBytes(partBytes);
+      if (!bytes.length) break;
+      total += bytes.length;
+      if (total > MAX_FILE_BYTES) throw new FileTooLargeError(total);
+      yield bytes;
+      if (bytes.length < partBytes) break;
+    }
+  } finally {
+    handle.close();
+  }
 }
 
 function containerUris(): string[] {
@@ -169,6 +190,30 @@ export function writeTempFile(bytes: Uint8Array, name: string): string {
   dir.create({ intermediates: true, idempotent: true });
   const file = new File(dir, safeName(name));
   file.write(bytes);
+  return file.uri;
+}
+
+/**
+ * Like writeTempFile, but the bytes arrive piece by piece (big files). The
+ * same rules apply: cache folder, deleted after use and on lock.
+ */
+export async function writeTempFileStreamed(
+  name: string,
+  write: (sink: (bytes: Uint8Array) => void) => Promise<unknown>,
+): Promise<string> {
+  const dir = new Directory(Paths.cache, OPEN_DIR, newId());
+  dir.create({ intermediates: true, idempotent: true });
+  const file = new File(dir, safeName(name));
+  file.create();
+  const handle = file.open();
+  try {
+    await write(bytes => handle.writeBytes(bytes));
+  } catch (e) {
+    handle.close();
+    deleteQuietly(file.uri);
+    throw e;
+  }
+  handle.close();
   return file.uri;
 }
 

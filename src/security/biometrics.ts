@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { withAutoLockSuspended } from './autoLock';
 
@@ -19,13 +20,7 @@ export async function getBiometricSupport(): Promise<BiometricSupport> {
       LocalAuthentication.supportedAuthenticationTypesAsync(),
       LocalAuthentication.getEnrolledLevelAsync(),
     ]);
-    const kind: BiometricKind = types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)
-      ? 'face'
-      : types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)
-        ? 'fingerprint'
-        : types.includes(LocalAuthentication.AuthenticationType.IRIS)
-          ? 'iris'
-          : 'none';
+    const kind = pickBiometricKind(types, Platform.OS);
     return {
       available: hardware && enrolled && kind !== 'none',
       kind,
@@ -36,17 +31,45 @@ export async function getBiometricSupport(): Promise<BiometricSupport> {
   }
 }
 
-export function biometricLabel(kind: BiometricKind): string {
+/**
+ * Which biometric to talk about. iPhones have one (Face ID or Touch ID). Android
+ * phones often report "face" for a camera-only face unlock that isn't strong
+ * enough to protect a key, so the fingerprint sensor is preferred there.
+ */
+export function pickBiometricKind(types: readonly number[], os: string): BiometricKind {
+  const { FINGERPRINT, FACIAL_RECOGNITION, IRIS } = LocalAuthentication.AuthenticationType;
+  if (os === 'ios') return types.includes(FACIAL_RECOGNITION) ? 'face' : types.includes(FINGERPRINT) ? 'fingerprint' : 'none';
+  if (types.includes(FINGERPRINT)) return 'fingerprint';
+  if (types.includes(FACIAL_RECOGNITION)) return 'face';
+  if (types.includes(IRIS)) return 'iris';
+  return 'none';
+}
+
+/**
+ * The name people know: "Face ID" / "Touch ID" on iPhone, "fingerprint" /
+ * "face unlock" on Android (Face ID is Apple's name and never right on Android).
+ * Lower case except Apple's names, so it reads well mid-sentence; use
+ * `capitalize` at the start of one.
+ */
+export function biometricLabel(kind: BiometricKind, os: string = Platform.OS): string {
+  if (os === 'ios') {
+    if (kind === 'face') return 'Face ID';
+    if (kind === 'fingerprint') return 'Touch ID';
+  }
   switch (kind) {
     case 'face':
-      return 'Face ID';
+      return 'face unlock';
     case 'fingerprint':
-      return 'Fingerprint';
+      return 'fingerprint';
     case 'iris':
-      return 'Iris';
+      return 'iris unlock';
     default:
-      return 'Biometrics';
+      return 'biometrics';
   }
+}
+
+export function capitalize(s: string): string {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
 export type ConfirmResult = 'ok' | 'cancelled' | 'unavailable';

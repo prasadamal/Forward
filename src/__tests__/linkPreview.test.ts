@@ -85,6 +85,29 @@ describe('fetchLinkPreview', () => {
     expect(p.description).toContain('#bangaloretrips');
   });
 
+  it('takes the picture from the Instagram embed, and names a captionless reel after its account', async () => {
+    const fetchFn = fakeFetch({
+      'https://www.instagram.com/p/XYZ/embed': htmlResponse(
+        '<div class="Embed"><span class="UsernameText">blr.eats</span><img class="EmbeddedMediaImage" src="https://scontent.cdninstagram.com/v/abc.jpg?a=1&amp;b=2"></div>',
+      ),
+      'https://www.instagram.com/reel/XYZ': htmlResponse('<title>Instagram</title>'),
+    });
+    const p = await fetchLinkPreview('https://www.instagram.com/reel/XYZ/?igsh=abc', { fetchFn });
+    expect(p.title).toBe('Reel by @blr.eats');
+    expect(p.author).toBe('blr.eats');
+    expect(p.imageUrl).toBe('https://scontent.cdninstagram.com/v/abc.jpg?a=1&b=2');
+  });
+
+  it('gives back nothing when Instagram shares nothing at all', async () => {
+    const fetchFn = fakeFetch({
+      'https://www.instagram.com/p/NOPE/embed': htmlResponse('<html></html>'),
+      'https://www.instagram.com/p/NOPE': htmlResponse('<title>Instagram</title>'),
+    });
+    const p = await fetchLinkPreview('https://www.instagram.com/p/NOPE/', { fetchFn });
+    expect(p.title).toBeUndefined();
+    expect(p.description).toBeUndefined();
+  });
+
   it('follows Google Maps short links to the place name', async () => {
     const fetchFn = fakeFetch({
       'https://maps.app.goo.gl/': htmlResponse('<title>Google Maps</title>', 'https://www.google.com/maps/place/Cubbon+Park/@12.9,77.5'),

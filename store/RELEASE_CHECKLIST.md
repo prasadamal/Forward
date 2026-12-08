@@ -105,3 +105,14 @@ so the upgrade is tested too.
 | B15 | Export a backup, erase, restore it | Bills, payment history and watch lists come back; no duplicate on a second restore |
 | B16 | Ask an AI about any folder, Exact text | No bill names or amounts anywhere (bills are never shared) |
 | B17 | Erase vault | No bill reminders fire afterwards |
+
+## Device test: fixes from the first phone test (8 December 2026)
+
+| # | Do | Expect |
+| --- | --- | --- |
+| C1 | Share an Instagram reel | The receipt never spins for more than ~15 s; it then says Instagram doesn't share details and offers the note box. With luck it shows "Reel by @account" and a picture |
+| C2 | Android phone with fingerprint (with or without face unlock) | Onboarding, lock screen and Settings say "fingerprint", never "Face ID" |
+| C3 | Android phone with no fingerprint or face set up | No biometric option anywhere; Change passcode offers "your phone's screen lock" only if the phone has one |
+| C4 | Share a 40–200 MB video or file (e.g. an APK) | Saved; the video plays; Share sends the whole file; the app doesn't freeze or crash |
+| C5 | Share a file over 500 MB | "larger than 500 MB", nothing saved |
+| C6 | Home with a few days of saves | Grouped under Today / Yesterday / This week; Instagram and YouTube items show their logos; the source tag is readable |

@@ -186,6 +186,14 @@ async function xPreview(url: string, fetchFn: FetchFn, timeoutMs: number): Promi
   }
 }
 
+/** The post's picture (or a reel's cover) on Instagram's public embed page. */
+function embedImage(html: string): string | undefined {
+  const src = /<img[^>]+class="EmbeddedMediaImage"[^>]*src="([^"]+)"/i.exec(html)?.[1] ??
+    /<img[^>]+src="([^"]+)"[^>]*class="EmbeddedMediaImage"/i.exec(html)?.[1];
+  const decoded = src ? decodeHtmlEntities(src) : undefined;
+  return decoded && /^https:\/\//.test(decoded) ? decoded : undefined;
+}
+
 async function instagramEmbedCaption(url: string, fetchFn: FetchFn, timeoutMs: number): Promise<LinkPreview> {
   const code = instagramCode(url);
   if (!code) return {};
@@ -199,14 +207,30 @@ async function instagramEmbedCaption(url: string, fetchFn: FetchFn, timeoutMs: n
   try {
     const html = (await res.text()).slice(0, MAX_HTML_CHARS);
     const block = /<div[^>]+class="Caption"[^>]*>([\s\S]*?)<div[^>]+class="CaptionComments/i.exec(html)?.[1];
-    if (!block) return {};
-    const author = /class="CaptionUsername"[^>]*>([^<]+)</i.exec(block)?.[1];
+    if (!block) {
+      // Some embeds have no caption block; the username and picture are still there.
+      const user = /class="UsernameText"[^>]*>([^<]+)</i.exec(html)?.[1];
+      const imageUrl = embedImage(html);
+      if (!user && !imageUrl) return {};
+      const kind = /\/(reels?|tv)\//.test(url) ? 'Reel' : 'Post';
+      return clean({
+        title: user ? `${kind} by @${decodeHtmlEntities(user).trim()}` : undefined,
+        author: user ? decodeHtmlEntities(user).trim() : undefined,
+        imageUrl,
+        siteName: 'Instagram',
+      });
+    }
+    const rawAuthor = /class="CaptionUsername"[^>]*>([^<]+)</i.exec(block)?.[1];
+    const author = rawAuthor ? decodeHtmlEntities(rawAuthor).trim() : undefined;
     let caption = stripTags(block);
     if (author && caption.startsWith(author)) caption = caption.slice(author.length).trim();
+    const kind = /\/(reels?|tv)\//.test(url) ? 'Reel' : 'Post';
     return clean({
-      title: caption ? caption.split('\n')[0].slice(0, 120) : undefined,
-      description: caption,
-      author: author ? decodeHtmlEntities(author) : undefined,
+      // No caption: "Reel by @wanderer" still beats "Instagram reel".
+      title: caption ? caption.split('\n')[0].slice(0, 120) : author ? `${kind} by @${author}` : undefined,
+      description: caption || undefined,
+      author,
+      imageUrl: embedImage(html),
       siteName: 'Instagram',
     });
   } catch {
@@ -254,7 +278,10 @@ export async function fetchLinkPreview(url: string, options: PreviewOptions = {}
 
     if (source === 'instagram' && (isUselessTitle(html.title) || !html.description)) {
       const embed = await instagramEmbedCaption(url, fetchFn, timeoutMs);
-      if (embed.title) return { ...html, ...embed, imageUrl: html.imageUrl ?? embed.imageUrl };
+      if (embed.title || embed.imageUrl) {
+        const title = embed.title ?? (isUselessTitle(html.title) ? undefined : html.title);
+        return { ...html, ...embed, title, imageUrl: html.imageUrl ?? embed.imageUrl };
+      }
     }
 
     if (source === 'maps' || (html.finalUrl && detectSource(html.finalUrl) === 'maps')) {

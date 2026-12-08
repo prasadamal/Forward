@@ -43,6 +43,12 @@ function Result({
   const tree = useFolderTree();
   const item = useItem(outcome.status === 'failed' ? undefined : outcome.itemId);
   const linkPreviews = useVault(s => s.settings.linkPreviews);
+  // Never spin forever: after 15 seconds, stop waiting and ask for a word instead.
+  const [gaveUp, setGaveUp] = React.useState(false);
+  React.useEffect(() => {
+    const t = setTimeout(() => setGaveUp(true), 15_000);
+    return () => clearTimeout(t);
+  }, []);
 
   if (outcome.status === 'failed') {
     return (
@@ -57,7 +63,13 @@ function Result({
   if (!item) return null;
 
   const folders = item.folderIds.filter(id => tree.byId.has(id));
-  const reading = item.type === 'link' && linkPreviews && !item.meta.link?.previewAt && item.filing === 'auto';
+  const reading =
+    !gaveUp &&
+    item.type === 'link' &&
+    linkPreviews &&
+    !item.meta.link?.previewAt &&
+    !item.meta.link?.previewTriedAt &&
+    item.filing === 'auto';
 
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, flexDirection: 'column', alignItems: 'stretch' }]}>

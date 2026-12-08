@@ -21,7 +21,8 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
 ```
 
 - **Vault database** (`vault.db`): all items, folders, file contents (memes, PDFs, videos as
-  encrypted BLOBs), secrets and settings. It uses SQLCipher with a random 256-bit key, plus
+  encrypted BLOBs; files over 8 MB are stored as 4 MB pieces in the same encrypted database,
+  up to 500 MB, so they never have to sit in memory whole), secrets and settings. It uses SQLCipher with a random 256-bit key, plus
   `secure_delete` and WAL.
 - **Keyring** (`keyring.db`): a tiny SQLCipher database holding the vault key. Its passphrase
   is `hex(NFKC(passcode)) : hex(pepper)`, run through SQLCipher's PBKDF2. Every page is
@@ -67,8 +68,9 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
 - **Link previews** (on by default, can be turned off): when you forward a link, Forward
   fetches the title and thumbnail from that site or its public oEmbed endpoint (YouTube, X).
   That site learns that someone fetched the link, just as when you open it.
-- **Sharing out / opening files** decrypts the file to a temporary file in the app cache for
-  the share sheet or video player. It is deleted when you're done and again on lock.
+- **Sharing out / opening files** decrypts the file (piece by piece for big files) to a
+  temporary file in the app cache for the share sheet or video player. It is deleted when
+  you're done and again on lock.
 - **Bills and subscriptions** (names, amounts, due dates, which card pays them, payment
   history) live in the same encrypted vault and go into encrypted backups. Only a card's
   vault id is linked, never its number. Bills are never put into Context Packs or AI memory

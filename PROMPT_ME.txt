@@ -110,6 +110,20 @@ Built (branch claude/forward-ai-memory):
   splitting a subscription with friends, SMS bill reading (needs SMS permission: don't).
 - Tests: 265 → 295.
 
+4d. FIRST REAL-PHONE FEEDBACK — 8 DECEMBER 2026 (Android APK built on GitHub Actions)
+-----------------------------------------------------------------------------------
+- Instagram receipt spun "Reading the link…" forever: fixed (a refused preview is remembered,
+  and the receipt stops after 15 s and asks for a word). Instagram's public embed page now
+  also gives a picture and "Reel by @account" when there is no caption.
+- "Face ID" shown on Android: fixed. iPhone says Face ID / Touch ID; Android says
+  fingerprint / face unlock and prefers the fingerprint sensor.
+- 30 MB file limit: now 500 MB. Files over 8 MB are stored as 4 MB encrypted pieces
+  (database v3, table blob_parts), read and written piece by piece.
+- Lists: app logos instead of a chain icon, readable source tag, a useful second line
+  (@account · caption), Home grouped by Today / Yesterday / This week…
+- APKs: .github/workflows/android-apk.yml builds a debug-signed arm64 APK on GitHub for free
+  (do NOT use Expo/EAS builds: their free quota is small).
+
 5. TECHNICAL MAP
 ----------------
 Expo SDK 55, TypeScript, SQLCipher, expo-share-intent pinned to 6.1.1 (Android patch in

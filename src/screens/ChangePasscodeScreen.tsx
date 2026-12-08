@@ -24,10 +24,13 @@ export default function ChangePasscodeScreen() {
   const [first, setFirst] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [bioName, setBioName] = useState('Face ID');
+  // Until the phone has been checked, say nothing about biometrics.
+  const [bioName, setBioName] = useState<string | null>(null);
 
   React.useEffect(() => {
-    getBiometricSupport().then(s => setBioName(biometricLabel(s.kind)));
+    getBiometricSupport().then(s =>
+      setBioName(s.available ? biometricLabel(s.kind) : s.deviceSecure ? 'your phone’s screen lock' : null),
+    );
   }, []);
 
   const activeKind = step === 'verify' ? currentKind : kind;
@@ -126,7 +129,7 @@ export default function ChangePasscodeScreen() {
             <Button title="Continue" onPress={() => void submit(value)} loading={busy} disabled={!value} />
           </View>
         )}
-        {step === 'verify' && biometrics ? (
+        {step === 'verify' && biometrics && bioName ? (
           <Button title={`Use ${bioName} instead`} variant="ghost" onPress={() => void verifyWithDevice()} />
         ) : null}
         {step === 'create' ? (

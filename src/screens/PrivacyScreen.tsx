@@ -22,8 +22,8 @@ const SECTIONS: { icon: IconName; title: string; body: string }[] = [
   },
   {
     icon: 'finger-print',
-    title: 'Face ID & fingerprint',
-    body: 'Quick unlock keeps a copy of the key behind your phone’s biometrics. If your fingerprints or Face ID change, that copy is discarded automatically and your passcode is needed.',
+    title: 'Fingerprint & face unlock',
+    body: 'Quick unlock keeps a copy of the key behind your phone’s biometrics. If the fingerprints or faces on your phone change, that copy is discarded automatically and your passcode is needed.',
   },
   {
     icon: 'eye-off-outline',
@@ -48,7 +48,7 @@ const SECTIONS: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'key-outline',
     title: 'If you forget your passcode',
-    body: 'Nobody can reset it — that’s what keeps it private. Use Face ID or fingerprint to get in and set a new one, or erase and restore from an encrypted backup.',
+    body: 'Nobody can reset it — that’s what keeps it private. Use your fingerprint or face unlock to get in and set a new one, or erase and restore from an encrypted backup.',
   },
   {
     icon: 'cloud-download-outline',

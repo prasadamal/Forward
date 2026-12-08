@@ -62,6 +62,8 @@ export interface LinkMeta {
   imageUrl?: string;
   /** When the link preview was last fetched (ms). Undefined = never fetched. */
   previewAt?: number;
+  /** Last time a preview was tried and the site shared nothing (Instagram's login wall, offline). */
+  previewTriedAt?: number;
   /** The title is a placeholder that a link preview may replace. */
   autoTitle?: boolean;
   /** Final URL after redirects, when different (e.g. Maps short links). */

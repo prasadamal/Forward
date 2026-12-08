@@ -33,3 +33,31 @@ export function formatFullDate(isoDate: string | number): string {
     minute: '2-digit',
   });
 }
+
+/** Heading for a list grouped by when things were saved: Today, Yesterday, This week, This month, Earlier. */
+export function dateGroupLabel(ms: number, now: number = Date.now()): string {
+  const day = (t: number) => {
+    const d = new Date(t);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  const days = Math.round((day(now) - day(ms)) / 86_400_000);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return 'This week';
+  const n = new Date(now);
+  const d = new Date(ms);
+  if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth()) return 'This month';
+  return 'Earlier';
+}
+
+/** Splits an already-sorted list into labelled groups, keeping the order. */
+export function groupByDate<T>(list: readonly T[], at: (x: T) => number, now: number = Date.now()): { label: string; items: T[] }[] {
+  const out: { label: string; items: T[] }[] = [];
+  for (const x of list) {
+    const label = dateGroupLabel(at(x), now);
+    const last = out[out.length - 1];
+    if (last && last.label === label) last.items.push(x);
+    else out.push({ label, items: [x] });
+  }
+  return out;
+}

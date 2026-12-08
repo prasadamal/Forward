@@ -160,6 +160,18 @@ export async function mergeFromAttached(db: SQLDatabase, schema: string, now: nu
        WHERE item_id IN (SELECT id FROM main.items);`,
     );
 
+    // Big files' pieces arrived in schema v3.
+    const hasParts = await db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM ${schema}.sqlite_master WHERE type = 'table' AND name = 'blob_parts'`,
+    );
+    if (hasParts?.n) {
+      await db.exec(
+        `INSERT OR IGNORE INTO main.blob_parts (item_id, kind, seq, data)
+         SELECT item_id, kind, seq, data FROM ${schema}.blob_parts
+         WHERE item_id IN (SELECT id FROM main.items);`,
+      );
+    }
+
     // Bills arrived in schema v2; older backups simply don't have them.
     const hasBills = await db.get<{ n: number }>(
       `SELECT COUNT(*) AS n FROM ${schema}.sqlite_master WHERE type = 'table' AND name = 'bills'`,

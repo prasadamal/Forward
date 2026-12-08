@@ -3,7 +3,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVault } from '../store/vault';
-import { biometricLabel, BiometricKind, getBiometricSupport } from '../security/biometrics';
+import { biometricLabel, BiometricKind, capitalize, getBiometricSupport } from '../security/biometrics';
 import { radius, space, useTheme } from '../theme';
 import { Button, Screen, TextField, Txt } from '../ui/primitives';
 import { PIN_LENGTH, PinDots, PinPad } from '../ui/PinPad';
@@ -53,7 +53,7 @@ export default function LockScreen() {
       setBusy(false);
     }
     if (!result.ok && result.reason === 'invalidated') {
-      setError(`${biometricLabel(bioKind)} changed on this device, so it was turned off. Use your passcode, then turn it back on in Settings.`);
+      setError(`${capitalize(biometricLabel(bioKind))} changed on this device, so it was turned off. Use your passcode, then turn it back on in Settings.`);
     }
   }, [bioEnabled, busy, unlockWithBiometrics, bioKind]);
 

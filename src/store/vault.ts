@@ -23,7 +23,16 @@ import { exportBackup as writeBackup, importBackup as readBackup, MergeResult } 
 import { importLegacyData } from '../db/legacyImport';
 import { enrichLink, IngestDeps, IngestOutcome, ingestShare } from '../ingest/ingest';
 import { fetchLinkPreview } from '../ingest/linkPreview';
-import { clearLeftoverTempFiles, deleteImportedCopy, downloadThumbnail, prepareImage, readFileBytes } from '../ingest/media';
+import {
+  clearLeftoverTempFiles,
+  deleteImportedCopy,
+  downloadThumbnail,
+  fileSize,
+  prepareImage,
+  readFileBytes,
+  readFileChunks,
+  writeTempFileStreamed,
+} from '../ingest/media';
 import { autoFileItem, classifyInputFor } from '../organizer/fileItem';
 import { buildTree, uniqueChildName } from '../folders/tree';
 import { folderColor } from '../constants/palette';
@@ -83,6 +92,8 @@ interface VaultStore {
   getSecret: (id: string) => Promise<ItemSecret | null>;
   setSecret: (id: string, secret: ItemSecret | null) => Promise<void>;
   getBlob: (id: string, kind: BlobKind) => Promise<StoredBlob | null>;
+  /** Decrypts a stored file to a temporary file (piece by piece), for sharing or playing. Delete it after use. */
+  openBlobAsFile: (id: string, name: (mime: string) => string) => Promise<{ uri: string; mime: string } | null>;
   enrich: (id: string) => void;
 
   updateSettings: (patch: Partial<VaultSettings>) => Promise<void>;
@@ -115,6 +126,8 @@ function ingestDeps(get: () => VaultStore): IngestDeps {
     downloadThumbnail,
     prepareImage,
     readFileBytes,
+    readFileChunks: uri => readFileChunks(uri),
+    fileSize,
     deleteImportedCopy,
     now: () => Date.now(),
     onChange: () => scheduleReload(get),
@@ -210,7 +223,16 @@ export const useVault = create<VaultStore>((set, get) => {
     if (settings.linkPreviews) {
       const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
       items
-        .filter(i => i.type === 'link' && i.url && !i.trashedAt && !i.meta.link?.previewAt && i.createdAt > weekAgo)
+        .filter(
+          i =>
+            i.type === 'link' &&
+            i.url &&
+            !i.trashedAt &&
+            !i.meta.link?.previewAt &&
+            i.createdAt > weekAgo &&
+            // A site that refused recently (Instagram) isn't asked again on every unlock.
+            Date.now() - (i.meta.link?.previewTriedAt ?? 0) > 6 * 60 * 60 * 1000,
+        )
         .slice(0, 10)
         .forEach(i => get().enrich(i.id));
     }
@@ -454,6 +476,14 @@ export const useVault = create<VaultStore>((set, get) => {
     },
 
     getBlob: (id, kind) => getSession().repo.getBlob(id, kind),
+
+    openBlobAsFile: async (id, name) => {
+      const { repo } = getSession();
+      const info = await repo.getBlobInfo(id, 'original');
+      if (!info) return null;
+      const uri = await writeTempFileStreamed(name(info.mime), sink => repo.readBlobParts(id, 'original', sink));
+      return { uri, mime: info.mime };
+    },
 
     enrich: id => {
       if (!hasSession() || !get().settings.linkPreviews) return;

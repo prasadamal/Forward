@@ -17,6 +17,8 @@ import { RemindersSection } from '../ui/Reminder';
 import { BillsDueSection } from '../ui/bills';
 import { dueSoon } from '../bills/plan';
 import { useBillDone } from '../bills/useBillDone';
+import { groupByDate } from '../utils/dateUtils';
+import { Item } from '../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Filter = 'all' | Extract<ItemType, 'link' | 'image' | 'video' | 'note' | 'file'>;
@@ -54,6 +56,21 @@ export default function HomeScreen() {
     [tree, counts],
   );
   const visible = useMemo(() => sortItems(filter === 'all' ? items : items.filter(i => i.type === filter)), [items, filter]);
+  // Pinned first, then grouped by day: Today, Yesterday, This week…
+  const rows = useMemo(() => {
+    const pinned = visible.filter(i => i.pinned);
+    const rest = visible.filter(i => !i.pinned);
+    const out: ({ kind: 'head'; key: string; label: string } | { kind: 'item'; key: string; item: Item })[] = [];
+    if (pinned.length) {
+      out.push({ kind: 'head', key: 'h-pinned', label: 'Pinned' });
+      pinned.forEach(item => out.push({ kind: 'item', key: item.id, item }));
+    }
+    for (const g of groupByDate(rest, i => i.createdAt)) {
+      out.push({ kind: 'head', key: `h-${g.label}`, label: g.label });
+      g.items.forEach(item => out.push({ kind: 'item', key: item.id, item }));
+    }
+    return out;
+  }, [visible]);
   const typeCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const i of items) m.set(i.type, (m.get(i.type) ?? 0) + 1);
@@ -158,15 +175,25 @@ export default function HomeScreen() {
   return (
     <Screen>
       <FlatList
-        data={visible}
-        keyExtractor={i => i.id}
+        data={rows}
+        keyExtractor={r => r.key}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingBottom: 120 }}
-        renderItem={({ item }) => (
-          <View style={{ paddingHorizontal: space.lg }}>
-            <ItemRow item={item} folderLabel={folderLabelFor(tree, item)} onPress={() => nav.navigate('Item', { itemId: item.id })} />
-          </View>
-        )}
+        renderItem={({ item: row }) =>
+          row.kind === 'head' ? (
+            <Txt variant="label" color={c.textMuted} style={styles.groupHead}>
+              {row.label}
+            </Txt>
+          ) : (
+            <View style={{ paddingHorizontal: space.lg }}>
+              <ItemRow
+                item={row.item}
+                folderLabel={folderLabelFor(tree, row.item)}
+                onPress={() => nav.navigate('Item', { itemId: row.item.id })}
+              />
+            </View>
+          )
+        }
         ListEmptyComponent={
           <EmptyState
             emoji="📮"
@@ -206,6 +233,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
   },
   block: { paddingHorizontal: space.lg, marginTop: space.md },
+  groupHead: { paddingHorizontal: space.lg, marginTop: space.md, marginBottom: space.sm },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',

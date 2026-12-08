@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVault } from '../store/vault';
 import { PasscodeKind, validatePasscode } from '../security/keyring';
-import { biometricLabel, BiometricSupport, getBiometricSupport } from '../security/biometrics';
+import { biometricLabel, BiometricSupport, capitalize, getBiometricSupport } from '../security/biometrics';
 import { radius, space, useTheme } from '../theme';
 import { Button, IconName, Screen, Scroll, TextField, Txt } from '../ui/primitives';
 import { PIN_LENGTH, PinDots, PinPad } from '../ui/PinPad';
@@ -97,7 +97,7 @@ export default function OnboardingScreen() {
     setBusy(true);
     const ok = await setBiometrics(true);
     setBusy(false);
-    if (!ok) setError(`${biometricLabel(support?.kind ?? 'none')} couldn’t be turned on. You can try again in Settings.`);
+    if (!ok) setError(`${capitalize(biometricLabel(support?.kind ?? 'none'))} couldn’t be turned on. You can try again in Settings.`);
     setStep('done');
   };
 

@@ -107,6 +107,17 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (bill_id, due_at)
   );
   `,
+  // v3: big files (videos, PDFs, APKs…) stored as 4 MB pieces, so they never have to fit in memory
+  // at once. Their row in blobs keeps the size and type with empty data.
+  `
+  CREATE TABLE IF NOT EXISTS blob_parts (
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    data BLOB NOT NULL,
+    PRIMARY KEY (item_id, kind, seq)
+  );
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
