@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Bill } from '../types';
@@ -87,6 +87,11 @@ export function MonthCalendar({ value, onChange, now }: { value: number; onChang
   const { c } = useTheme();
   const v = new Date(value);
   const [shown, setShown] = useState({ y: v.getFullYear(), m: v.getMonth() });
+  // Jump to the chosen date's month when it changes from outside (e.g. "In 30 days").
+  useEffect(() => {
+    const d = new Date(value);
+    setShown(prev => (prev.y === d.getFullYear() && prev.m === d.getMonth() ? prev : { y: d.getFullYear(), m: d.getMonth() }));
+  }, [value]);
   const cells = useMemo(() => {
     const first = new Date(shown.y, shown.m, 1);
     const lead = (first.getDay() + 6) % 7; // Monday first
