@@ -21,7 +21,8 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
 ```
 
 - **Vault database** (`vault.db`): all items, folders, file contents (memes, PDFs, videos as
-  encrypted BLOBs), secrets and settings. It uses SQLCipher with a random 256-bit key, plus
+  encrypted BLOBs; files over 8 MB are stored as 4 MB pieces in the same encrypted database,
+  up to 500 MB, so they never have to sit in memory whole), secrets and settings. It uses SQLCipher with a random 256-bit key, plus
   `secure_delete` and WAL.
 - **Keyring** (`keyring.db`): a tiny SQLCipher database holding the vault key. Its passphrase
   is `hex(NFKC(passcode)) : hex(pepper)`, run through SQLCipher's PBKDF2. Every page is
@@ -50,7 +51,22 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
 - **Screens.** Screenshots and screen recording are blocked by default, and always on wallet
   and secret screens. iOS blurs the app-switcher snapshot; Android's `FLAG_SECURE` blanks
   Recents.
-- **Clipboard.** Copied secrets are cleared after 45 s by default (configurable).
+- **Clipboard.** Copied secrets are cleared after 45 s by default (configurable). A small
+  local module (`modules/forward-secure-clipboard`) marks the copy as sensitive on Android
+  (`android.content.extra.IS_SENSITIVE`: hidden in the Android 13+ "copied" preview and not
+  offered by keyboards) and on iOS writes it `localOnly` (no Universal Clipboard to a Mac or
+  iPad) with an expiry date, so iOS removes it even if Forward is closed.
+- **Two-factor codes.** A login's two-factor key (TOTP setup key or `otpauth://` link) is kept
+  in the secret column with the password and turned into codes on the phone
+  (`src/wallet/totp.ts`, RFC 6238, tested against the RFC vectors). Earlier passwords (up to
+  10) are kept in the same secret, never in searchable fields.
+- **Password health.** Passwords are decrypted only after you confirm it's you, checked on the
+  phone (`src/wallet/health.ts`), and dropped again; the screen keeps only item ids and findings.
+- **Importing from other apps.** Forward never signs in to Instagram, Google or any other
+  service. You choose a file you downloaded from them; it is read on the phone (ZIPs are
+  unpacked as they stream, and only files that can hold saved items are opened), and the
+  picker's temporary copy is deleted straight after, and again at the next launch if the app
+  was closed mid-import. A password-manager CSV is plain text: the app tells you to delete it.
 - **Imported files.** Shared or picked files are read into the encrypted database. The
   temporary plaintext copies made by the share extension or pickers are then deleted, but only
   inside the app's cache or App Group container, never your original files.
@@ -67,8 +83,9 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
 - **Link previews** (on by default, can be turned off): when you forward a link, Forward
   fetches the title and thumbnail from that site or its public oEmbed endpoint (YouTube, X).
   That site learns that someone fetched the link, just as when you open it.
-- **Sharing out / opening files** decrypts the file to a temporary file in the app cache for
-  the share sheet or video player. It is deleted when you're done and again on lock.
+- **Sharing out / opening files** decrypts the file (piece by piece for big files) to a
+  temporary file in the app cache for the share sheet or video player. It is deleted when
+  you're done and again on lock.
 - **Bills and subscriptions** (names, amounts, due dates, which card pays them, payment
   history) live in the same encrypted vault and go into encrypted backups. Only a card's
   vault id is linked, never its number. Bills are never put into Context Packs or AI memory
@@ -103,6 +120,11 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
   the cost of no recovery back door.
 - Data handed to the system share sheet, or opened in another app, is then that app's
   responsibility.
+- **No autofill yet.** Forward doesn't plug into Android Autofill or iOS Password AutoFill, so
+  passwords are copied and pasted. That needs a native autofill service with its own unlock,
+  and is planned separately.
+- Keyboards may still learn what you type in visible note fields; secret fields use
+  password-style inputs or have suggestions turned off.
 
 ## Reporting a vulnerability
 

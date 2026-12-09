@@ -13,6 +13,12 @@ These match what the code does. Re-check them if a network call, SDK or permissi
 Link previews fetch a public page's title and thumbnail straight from that site. Nothing is
 sent to the developer, so this is not "collection" under Play's definition.
 
+Importing from other apps reads a file the user picked (an Instagram, Google Takeout, WhatsApp,
+bookmarks or password-manager export) on the phone and saves its contents into the encrypted
+vault. Nothing is sent to the developer or to the app the file came from. Imported links get
+link previews like any saved link. Passwords, two-factor keys and login notes stay in the
+vault's secret column; the password health check runs on the phone. Still **no data collected**.
+
 Bills and subscriptions the user types in (names, amounts, due dates) are "financial info"
 only in the sense that they stay in the encrypted vault on the phone. Nothing is sent to the
 developer or anyone else, so the answer is still **no data collected**.

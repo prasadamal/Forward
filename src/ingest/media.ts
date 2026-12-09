@@ -2,7 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { StoredBlob } from '../types';
 import { newId } from '../utils/ids';
-import { FileTooLargeError, MAX_FILE_BYTES, PreparedImage } from './mediaTypes';
+import { FileTooLargeError, MAX_FILE_BYTES, MAX_WHOLE_READ_BYTES, PART_BYTES, PreparedImage } from './mediaTypes';
 
 export { FileTooLargeError, MAX_FILE_BYTES };
 export type { PreparedImage };
@@ -30,10 +30,46 @@ export function fileSize(uri: string): number | undefined {
 
 export async function readFileBytes(uri: string): Promise<Uint8Array> {
   const size = fileSize(uri);
-  if (size !== undefined && size > MAX_FILE_BYTES) throw new FileTooLargeError(size);
+  // Whole-file reads are for photos and small files only; big ones go through readFileChunks.
+  if (size !== undefined && size > MAX_WHOLE_READ_BYTES) throw new FileTooLargeError(size, MAX_WHOLE_READ_BYTES);
   const bytes = await new File(uri).bytes();
-  if (bytes.length > MAX_FILE_BYTES) throw new FileTooLargeError(bytes.length);
+  if (bytes.length > MAX_WHOLE_READ_BYTES) throw new FileTooLargeError(bytes.length, MAX_WHOLE_READ_BYTES);
   return bytes;
+}
+
+/**
+ * Reads a file a piece at a time (for big videos and files), so it never has
+ * to fit in memory at once. Stops with FileTooLargeError past the limit.
+ */
+export async function* readFileChunks(uri: string, partBytes = PART_BYTES): AsyncGenerator<Uint8Array> {
+  // The handle opens files for reading and writing. A file we may not write to (read-only
+  // location) is first copied natively into our cache, and that copy is deleted afterwards.
+  let copy: string | undefined;
+  let handle: ReturnType<File['open']>;
+  try {
+    handle = new File(uri).open();
+  } catch {
+    const dir = new Directory(Paths.cache, OPEN_DIR, newId());
+    dir.create({ intermediates: true, idempotent: true });
+    const target = new File(dir, safeName(uri.split('/').pop() || 'import'));
+    new File(uri).copy(target);
+    copy = target.uri;
+    handle = target.open();
+  }
+  let total = 0;
+  try {
+    for (;;) {
+      const bytes = handle.readBytes(partBytes);
+      if (!bytes.length) break;
+      total += bytes.length;
+      if (total > MAX_FILE_BYTES) throw new FileTooLargeError(total);
+      yield bytes;
+      if (bytes.length < partBytes) break;
+    }
+  } finally {
+    handle.close();
+    deleteQuietly(copy);
+  }
 }
 
 function containerUris(): string[] {
@@ -172,6 +208,30 @@ export function writeTempFile(bytes: Uint8Array, name: string): string {
   return file.uri;
 }
 
+/**
+ * Like writeTempFile, but the bytes arrive piece by piece (big files). The
+ * same rules apply: cache folder, deleted after use and on lock.
+ */
+export async function writeTempFileStreamed(
+  name: string,
+  write: (sink: (bytes: Uint8Array) => void) => Promise<unknown>,
+): Promise<string> {
+  const dir = new Directory(Paths.cache, OPEN_DIR, newId());
+  dir.create({ intermediates: true, idempotent: true });
+  const file = new File(dir, safeName(name));
+  file.create();
+  const handle = file.open();
+  try {
+    await write(bytes => handle.writeBytes(bytes));
+  } catch (e) {
+    handle.close();
+    deleteQuietly(file.uri);
+    throw e;
+  }
+  handle.close();
+  return file.uri;
+}
+
 export function clearOpenedFiles(): void {
   removeCacheDir(OPEN_DIR);
 }
@@ -215,4 +275,7 @@ export function clearLeftoverTempFiles(): void {
   removeCacheDir('previews');
   removeCacheDir('backups');
   removeCacheDir(MEMORY_DIR);
+  // Copies made by the file picker (an imported passwords CSV, a backup) if the app
+  // closed before it could delete them.
+  removeCacheDir('DocumentPicker');
 }

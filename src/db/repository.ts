@@ -557,6 +557,7 @@ export class VaultRepository {
     return this.write(async () => {
       const ph = placeholders(ids.length);
       await this.db.transaction(async () => {
+        await this.db.run(`DELETE FROM blob_parts WHERE item_id IN (${ph})`, ids);
         await this.db.run(`DELETE FROM blobs WHERE item_id IN (${ph})`, ids);
         await this.db.run(`DELETE FROM item_folders WHERE item_id IN (${ph})`, ids);
         await this.db.run(`DELETE FROM items WHERE id IN (${ph})`, ids);
@@ -610,13 +611,84 @@ export class VaultRepository {
     });
   }
 
+  /**
+   * Stores a big file piece by piece, reading the next piece only when the last
+   * one is saved, so the whole file is never in memory. Replaces any earlier copy.
+   */
+  putBlobParts(
+    itemId: string,
+    kind: BlobKind,
+    info: { mime: string; width?: number; height?: number },
+    parts: AsyncIterable<Uint8Array>,
+  ): Promise<number> {
+    return this.write(async () => {
+      let size = 0;
+      await this.db.transaction(async () => {
+        await this.db.run('DELETE FROM blob_parts WHERE item_id = ? AND kind = ?', [itemId, kind]);
+        let seq = 0;
+        for await (const part of parts) {
+          if (!part.length) continue;
+          await this.db.run('INSERT INTO blob_parts (item_id, kind, seq, data) VALUES (?, ?, ?, ?)', [itemId, kind, seq++, part]);
+          size += part.length;
+        }
+        await this.db.run(
+          'INSERT OR REPLACE INTO blobs (item_id, kind, mime, width, height, size, data) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [itemId, kind, info.mime, info.width ?? null, info.height ?? null, size, new Uint8Array(0)],
+        );
+        const col = kind === 'thumb' ? 'has_thumb' : 'has_blob';
+        await this.db.run(`UPDATE items SET ${col} = 1 WHERE id = ?`, [itemId]);
+      });
+      return size;
+    });
+  }
+
+  async getBlobInfo(itemId: string, kind: BlobKind): Promise<{ mime: string; size: number } | null> {
+    return this.db.get<{ mime: string; size: number }>('SELECT mime, size FROM blobs WHERE item_id = ? AND kind = ?', [
+      itemId,
+      kind,
+    ]);
+  }
+
+  /** Hands a stored file to `onPart` one piece at a time (small files arrive as one piece). */
+  async readBlobParts(itemId: string, kind: BlobKind, onPart: (bytes: Uint8Array) => void | Promise<void>): Promise<boolean> {
+    const row = await this.db.get<{ data: Uint8Array; size: number }>('SELECT data, size FROM blobs WHERE item_id = ? AND kind = ?', [
+      itemId,
+      kind,
+    ]);
+    if (!row) return false;
+    if (row.data.length || !row.size) {
+      await onPart(row.data);
+      return true;
+    }
+    for (let seq = 0; ; seq++) {
+      const part = await this.db.get<{ data: Uint8Array }>('SELECT data FROM blob_parts WHERE item_id = ? AND kind = ? AND seq = ?', [
+        itemId,
+        kind,
+        seq,
+      ]);
+      if (!part) break;
+      await onPart(part.data);
+    }
+    return true;
+  }
+
+  /** The whole file in memory. Fine for photos and thumbnails; big files should use `readBlobParts`. */
   async getBlob(itemId: string, kind: BlobKind): Promise<StoredBlob | null> {
-    const row = await this.db.get<{ mime: string; width: number | null; height: number | null; data: Uint8Array }>(
-      'SELECT mime, width, height, data FROM blobs WHERE item_id = ? AND kind = ?',
+    const row = await this.db.get<{ mime: string; width: number | null; height: number | null; data: Uint8Array; size: number }>(
+      'SELECT mime, width, height, data, size FROM blobs WHERE item_id = ? AND kind = ?',
       [itemId, kind],
     );
     if (!row) return null;
-    return { mime: row.mime, data: row.data, width: row.width ?? undefined, height: row.height ?? undefined };
+    let data = row.data;
+    if (!data.length && row.size) {
+      data = new Uint8Array(row.size);
+      let offset = 0;
+      await this.readBlobParts(itemId, kind, part => {
+        data.set(part, offset);
+        offset += part.length;
+      });
+    }
+    return { mime: row.mime, data, width: row.width ?? undefined, height: row.height ?? undefined };
   }
 
   // ── Bills & subscriptions ────────────────────────────────────────────────

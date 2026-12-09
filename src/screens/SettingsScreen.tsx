@@ -7,7 +7,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
 import { usePrefs } from '../store/prefs';
 import { getSession, hasSession } from '../store/session';
-import { biometricLabel, BiometricSupport, getBiometricSupport } from '../security/biometrics';
+import { biometricLabel, BiometricSupport, capitalize, getBiometricSupport } from '../security/biometrics';
 import { applyScreenCapturePolicy } from '../security/privacy';
 import { formatBytes } from '../utils/encoding';
 import { ThemePreference } from '../types';
@@ -93,7 +93,7 @@ export default function SettingsScreen() {
   const toggleBio = async (on: boolean) => {
     const ok = await setBiometrics(on);
     if (on && !ok) Alert.alert(`Couldn’t turn on ${bioName}`, `Check that ${bioName} is set up in your phone’s settings.`);
-    else toast(on ? `${bioName} unlock on` : `${bioName} unlock off`);
+    else toast(on ? `${capitalize(bioName)} is on` : `${capitalize(bioName)} is off`);
   };
 
   const erase = () =>
@@ -132,7 +132,7 @@ export default function SettingsScreen() {
               onPress={() => setSheet('lock')}
             />
             <ListRow
-              title="Confirm before showing secrets"
+              title="Ask before showing secrets"
               subtitle="Card numbers, CVVs and passwords"
               icon="eye-off-outline"
               switchValue={settings.revealNeedsAuth}
@@ -149,7 +149,7 @@ export default function SettingsScreen() {
               }}
             />
             <ListRow
-              title="Clear copied secrets"
+              title="Clear clipboard after"
               icon="clipboard-outline"
               value={CLIPBOARD.find(o => o.value === settings.clipboardClearSeconds)?.label ?? `${settings.clipboardClearSeconds}s`}
               chevron
@@ -222,7 +222,14 @@ export default function SettingsScreen() {
             />
           </Section>
 
-          <Section title="Backup" footer="Backups are a single encrypted file you keep wherever you like. Use one to move to a new phone.">
+          <Section title="Bring in and back up" footer="Imports are read on this phone. Backups are a single encrypted file you keep wherever you like; use one to move to a new phone.">
+            <ListRow
+              title="Import from other apps"
+              subtitle="Instagram, YouTube, Maps, Keep, bookmarks, WhatsApp, passwords…"
+              icon="download-outline"
+              chevron
+              onPress={() => nav.navigate('Import')}
+            />
             <ListRow title="Back up or restore" icon="cloud-download-outline" chevron last onPress={() => nav.navigate('Backup')} />
           </Section>
 
@@ -281,7 +288,7 @@ export default function SettingsScreen() {
       />
       <ChoiceSheet
         visible={sheet === 'clipboard'}
-        title="Clear copied secrets"
+        title="Clear clipboard after"
         choices={CLIPBOARD}
         value={settings.clipboardClearSeconds}
         onChoose={v => void updateSettings({ clipboardClearSeconds: v })}

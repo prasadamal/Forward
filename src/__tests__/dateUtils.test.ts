@@ -70,3 +70,26 @@ describe('formatFullDate', () => {
     expect(result).toContain('2024');
   });
 });
+
+describe('date groups', () => {
+  const { dateGroupLabel, groupByDate } = require('../utils/dateUtils');
+  const now = new Date(2026, 11, 10, 15).getTime(); // Thursday 10 Dec
+  const at = (m: number, d: number, h = 12) => new Date(2026, m - 1, d, h).getTime();
+
+  it('labels by calendar day', () => {
+    expect(dateGroupLabel(at(12, 10, 0), now)).toBe('Today');
+    expect(dateGroupLabel(at(12, 9, 23), now)).toBe('Yesterday');
+    expect(dateGroupLabel(at(12, 5), now)).toBe('This week');
+    expect(dateGroupLabel(at(12, 1), now)).toBe('This month');
+    expect(dateGroupLabel(at(11, 28), now)).toBe('Earlier');
+  });
+
+  it('groups a sorted list without reordering', () => {
+    const list = [at(12, 10), at(12, 10, 9), at(12, 9), at(11, 1)];
+    expect(groupByDate(list, (x: number) => x, now).map((g: { label: string; items: number[] }) => [g.label, g.items.length])).toEqual([
+      ['Today', 2],
+      ['Yesterday', 1],
+      ['Earlier', 1],
+    ]);
+  });
+});

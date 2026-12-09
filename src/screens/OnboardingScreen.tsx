@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVault } from '../store/vault';
 import { PasscodeKind, validatePasscode } from '../security/keyring';
-import { biometricLabel, BiometricSupport, getBiometricSupport } from '../security/biometrics';
+import { biometricLabel, BiometricSupport, capitalize, getBiometricSupport } from '../security/biometrics';
 import { radius, space, useTheme } from '../theme';
 import { Button, IconName, Screen, Scroll, TextField, Txt } from '../ui/primitives';
 import { PIN_LENGTH, PinDots, PinPad } from '../ui/PinPad';
@@ -97,7 +97,7 @@ export default function OnboardingScreen() {
     setBusy(true);
     const ok = await setBiometrics(true);
     setBusy(false);
-    if (!ok) setError(`${biometricLabel(support?.kind ?? 'none')} couldn’t be turned on. You can try again in Settings.`);
+    if (!ok) setError(`${capitalize(biometricLabel(support?.kind ?? 'none'))} couldn’t be turned on. You can try again in Settings.`);
     setStep('done');
   };
 
@@ -126,9 +126,9 @@ export default function OnboardingScreen() {
               body="A Bangalore food vlog, a spot from Instagram and an app from X all land in Bangalore — no matter which app they came from."
             />
             <Feature
-              icon="wallet-outline"
-              title="A wallet for the important stuff"
-              body="Cards, passwords and secret notes sit next to your memes, all encrypted."
+              icon="key-outline"
+              title="A password manager, built in"
+              body="Passwords with two-factor codes and a health check, cards and secret notes. Bring them in from Google, Apple or 1Password."
             />
             <Feature
               icon="lock-closed-outline"

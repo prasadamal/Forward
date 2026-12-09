@@ -42,6 +42,23 @@ export const SOURCE_INFO: Record<Source, { label: string; color: string }> = {
   manual: { label: 'Added', color: '#8E8E9A' },
 };
 
+/** Brand mark for a link with no picture yet (Ionicons names). */
+export const SOURCE_ICON: Partial<Record<Source, string>> = {
+  youtube: 'logo-youtube',
+  instagram: 'logo-instagram',
+  x: 'logo-x',
+  reddit: 'logo-reddit',
+  facebook: 'logo-facebook',
+  linkedin: 'logo-linkedin',
+  threads: 'logo-threads',
+  pinterest: 'logo-pinterest',
+  spotify: 'musical-notes',
+  maps: 'location',
+  whatsapp: 'logo-whatsapp',
+  telegram: 'paper-plane',
+  web: 'globe-outline',
+};
+
 export const TYPE_INFO: Record<ItemType, { label: string; plural: string; icon: string; emoji: string }> = {
   link: { label: 'Link', plural: 'Links', icon: 'link', emoji: '🔗' },
   note: { label: 'Note', plural: 'Notes', icon: 'document-text', emoji: '📝' },

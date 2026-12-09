@@ -3,7 +3,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVault } from '../store/vault';
-import { biometricLabel, BiometricKind, getBiometricSupport } from '../security/biometrics';
+import { biometricLabel, BiometricKind, capitalize, getBiometricSupport } from '../security/biometrics';
 import { radius, space, useTheme } from '../theme';
 import { Button, Screen, TextField, Txt } from '../ui/primitives';
 import { PIN_LENGTH, PinDots, PinPad } from '../ui/PinPad';
@@ -53,7 +53,7 @@ export default function LockScreen() {
       setBusy(false);
     }
     if (!result.ok && result.reason === 'invalidated') {
-      setError(`${biometricLabel(bioKind)} changed on this device, so it was turned off. Use your passcode, then turn it back on in Settings.`);
+      setError(`${capitalize(biometricLabel(bioKind))} changed on this device, so it was turned off. Use your passcode, then turn it back on in Settings.`);
     }
   }, [bioEnabled, busy, unlockWithBiometrics, bioKind]);
 
@@ -131,7 +131,7 @@ export default function LockScreen() {
           <Ionicons name="lock-closed" size={28} color={c.accent} />
         </View>
         <Txt variant="title" style={{ marginTop: space.lg }}>
-          Forward is locked
+          Welcome back
         </Txt>
         {pending > 0 ? (
           <View style={[styles.pending, { backgroundColor: c.accentSoft }]}>
@@ -142,7 +142,7 @@ export default function LockScreen() {
           </View>
         ) : (
           <Txt variant="caption" color={c.textSecondary} style={{ marginTop: space.xs }}>
-            {isPin ? 'Enter your PIN' : 'Enter your password'}
+            Forward is locked · {isPin ? 'enter your PIN' : 'enter your password'}
           </Txt>
         )}
       </View>
@@ -159,6 +159,11 @@ export default function LockScreen() {
 
       {isPin ? (
         <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: space.lg }}>
+          {bioKey && lockedFor === 0 ? (
+            <View style={{ paddingHorizontal: space.xxl, marginBottom: space.xl }}>
+              <Button title={bioKey.label} icon={bioKey.icon} onPress={bioKey.onPress} loading={busy} />
+            </View>
+          ) : null}
           <PinDots length={PIN_LENGTH} filled={value.length} error={!!error} />
           <PinPad value={value} onChange={onPin} extraKey={bioKey} disabled={busy || lockedFor > 0} />
         </View>
@@ -197,7 +202,7 @@ export default function LockScreen() {
 
 const styles = StyleSheet.create({
   top: { alignItems: 'center', paddingTop: space.xxl, paddingHorizontal: space.xl },
-  lock: { width: 64, height: 64, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center' },
+  lock: { width: 72, height: 72, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   pending: {
     flexDirection: 'row',
     alignItems: 'center',

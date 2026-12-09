@@ -25,6 +25,11 @@ function deps(overrides: Partial<IngestDeps> = {}): IngestDeps {
       thumb: { mime: 'image/jpeg', data: new Uint8Array([4]) },
     }),
     readFileBytes: async () => new Uint8Array([7, 7, 7, 7]),
+    readFileChunks: async function* () {
+      yield new Uint8Array([1, 2]);
+      yield new Uint8Array([3]);
+    },
+    fileSize: () => undefined,
     deleteImportedCopy: uri => deleted.push(uri),
     now: () => 50_000,
     onChange: () => undefined,
@@ -126,7 +131,7 @@ describe('ingestShare', () => {
         files: [
           { uri: 'file:///cache/meme.gif', name: 'meme.gif', mimeType: 'image/gif' },
           { uri: 'file:///cache/clip.mp4', name: 'clip.mp4', mimeType: 'video/mp4' },
-          { uri: 'file:///cache/ticket.pdf', name: 'ticket.pdf', mimeType: 'application/pdf' },
+          { uri: 'file:///cache/ticket.pdf', name: 'ticket.pdf', mimeType: 'application/pdf', size: 4 },
         ],
       }),
       deps(),
@@ -139,19 +144,22 @@ describe('ingestShare', () => {
     expect(await folderPathsOf(meme.id)).toEqual(['Memes & Fun']);
     const pdf = items.find(i => i.type === 'file')!;
     expect((await repo.getBlob(pdf.id, 'original'))?.data).toEqual(new Uint8Array([7, 7, 7, 7]));
+    // A video of unknown size is read piece by piece, never whole.
+    const clip = items.find(i => i.type === 'video')!;
+    expect([...(await repo.getBlob(clip.id, 'original'))!.data]).toEqual([1, 2, 3]);
   });
 
-  it('reports files that are too large', async () => {
+  it('reports photos that are too large to read, with the limit', async () => {
     const outcomes = await ingestShare(
-      share({ files: [{ uri: 'file:///cache/huge.mov', name: 'huge.mov', mimeType: 'video/quicktime' }] }),
+      share({ files: [{ uri: 'file:///cache/huge.gif', name: 'huge.gif', mimeType: 'image/gif' }] }),
       deps({
-        readFileBytes: async () => {
-          throw new FileTooLargeError(99_000_000);
+        prepareImage: async () => {
+          throw new FileTooLargeError(99_000_000, 50 * 1024 * 1024);
         },
       }),
     );
-    expect(outcomes).toEqual([{ status: 'failed', reason: 'too-large', name: 'huge.mov' }]);
-    expect(deleted).toEqual(['file:///cache/huge.mov']);
+    expect(outcomes).toEqual([{ status: 'failed', reason: 'too-large', name: 'huge.gif', limit: 50 * 1024 * 1024 }]);
+    expect(deleted).toEqual(['file:///cache/huge.gif']);
     expect(await repo.listItems()).toEqual([]);
   });
 
@@ -163,7 +171,60 @@ describe('ingestShare', () => {
   });
 });
 
+describe('big files', () => {
+  it('stores files over 8 MB in pieces without reading them whole', async () => {
+    const readFileBytes = jest.fn();
+    const [o] = await ingestShare(
+      share({ files: [{ uri: 'file:///cache/big.mp4', mimeType: 'video/mp4', name: 'big.mp4', size: 20 * 1024 * 1024 }] }),
+      deps({ readFileBytes }),
+    );
+    expect(o.status).toBe('saved');
+    const itemId = (o as { itemId: string }).itemId;
+    expect(readFileBytes).not.toHaveBeenCalled();
+    expect([...(await repo.getBlob(itemId, 'original'))!.data]).toEqual([1, 2, 3]);
+    expect((await repo.getItem(itemId))?.meta.media).toMatchObject({ size: 20 * 1024 * 1024, fileName: 'big.mp4' });
+    expect(deleted).toContain('file:///cache/big.mp4');
+  });
+
+  it('refuses files over 500 MB before reading anything, and cleans up', async () => {
+    const [o] = await ingestShare(
+      share({ files: [{ uri: 'file:///cache/huge.mkv', mimeType: 'video/x-matroska', name: 'huge.mkv', size: 600 * 1024 * 1024 }] }),
+      deps(),
+    );
+    expect(o).toEqual({ status: 'failed', reason: 'too-large', name: 'huge.mkv', limit: 500 * 1024 * 1024 });
+    expect(deleted).toContain('file:///cache/huge.mkv');
+    expect(await repo.listItems()).toEqual([]);
+  });
+
+  it('removes the item again if reading the pieces fails', async () => {
+    const [o] = await ingestShare(
+      share({ files: [{ uri: 'file:///cache/bad.mp4', mimeType: 'video/mp4', name: 'bad.mp4', size: 9 * 1024 * 1024 }] }),
+      deps({
+        readFileChunks: async function* () {
+          yield new Uint8Array([1]);
+          throw new Error('gone');
+        },
+      }),
+    );
+    expect(o).toEqual({ status: 'failed', reason: 'unreadable', name: 'bad.mp4' });
+    expect(await repo.listItems()).toEqual([]);
+  });
+});
+
 describe('enrichLink', () => {
+  it('remembers that a site shared nothing, so the receipt stops waiting', async () => {
+    const url = 'https://www.instagram.com/reel/C9xYz12AbCd/';
+    const [o] = await ingestShare(share({ text: url }), deps());
+    const itemId = (o as { itemId: string }).itemId;
+    let changed = 0;
+    await enrichLink(itemId, deps({ onChange: () => changed++ }));
+    const item = await repo.getItem(itemId);
+    expect(item?.title).toBe('Instagram reel');
+    expect(item?.meta.link?.previewAt).toBeUndefined();
+    expect(item?.meta.link?.previewTriedAt).toEqual(expect.any(Number));
+    expect(changed).toBe(1);
+  });
+
   it('does not move items the user filed by hand', async () => {
     const url = 'https://example.com/post';
     const [o] = await ingestShare(share({ text: url }), deps());

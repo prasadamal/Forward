@@ -9,7 +9,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useItem } from '../store/selectors';
 import { useImageUri } from '../store/thumbs';
 import { useVault } from '../store/vault';
-import { deleteQuietly, writeTempFile } from '../ingest/media';
+import { deleteQuietly } from '../ingest/media';
 import { shareItemOut } from '../actions/files';
 import { space } from '../theme';
 import { IconButton, Txt } from '../ui/primitives';
@@ -66,7 +66,7 @@ export function VideoPlayerScreen() {
   const nav = useNavigation<Nav>();
   const { itemId } = useRoute<RouteProp<RootStackParamList, 'VideoPlayer'>>().params;
   const item = useItem(itemId);
-  const getBlob = useVault(s => s.getBlob);
+  const openBlobAsFile = useVault(s => s.openBlobAsFile);
   const fileName = item?.meta.media?.fileName;
   const [uri, setUri] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -74,18 +74,19 @@ export function VideoPlayerScreen() {
   useEffect(() => {
     let alive = true;
     let tmp: string | null = null;
-    getBlob(itemId, 'original')
-      .then(blob => {
-        if (!blob || !alive) return;
-        tmp = writeTempFile(blob.data, fileName ?? `video.${blob.mime.split('/')[1] ?? 'mp4'}`);
-        setUri(tmp);
+    openBlobAsFile(itemId, mime => fileName ?? `video.${mime.split('/')[1] ?? 'mp4'}`)
+      .then(opened => {
+        if (!opened) return;
+        tmp = opened.uri;
+        if (!alive) deleteQuietly(tmp);
+        else setUri(tmp);
       })
       .catch(() => setFailed(true));
     return () => {
       alive = false;
       deleteQuietly(tmp ?? undefined);
     };
-  }, [itemId, getBlob, fileName]);
+  }, [itemId, openBlobAsFile, fileName]);
 
   return (
     <SafeAreaView style={styles.dark}>

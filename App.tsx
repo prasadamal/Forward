@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect } from 'react';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold, useFonts } from '@expo-google-fonts/space-grotesk';
 import { useVault } from './src/store/vault';
 import { usePrefs } from './src/store/prefs';
 import { useShareIntake } from './src/share/useShareIntake';
@@ -100,6 +101,9 @@ function Shell() {
 }
 
 export default function App() {
+  // Heading font ships inside the app (no download). If it ever fails, text falls back to the system font.
+  const [fontsLoaded, fontError] = useFonts({ SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
+  if (!fontsLoaded && !fontError) return null;
   return (
     <SafeAreaProvider>
       <Shell />

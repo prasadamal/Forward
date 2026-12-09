@@ -50,13 +50,13 @@ export function cleanSubject(subject: string | undefined): string | undefined {
   return tidy(s, 120) || undefined;
 }
 
-export function placeholderTitle(type: DraftType, source: Source): string {
+export function placeholderTitle(type: DraftType, source: Source, url?: string): string {
   if (type === 'link') {
     switch (source) {
       case 'youtube':
-        return 'YouTube video';
+        return url && /\/shorts\//.test(url) ? 'YouTube Short' : 'YouTube video';
       case 'instagram':
-        return 'Instagram post';
+        return url && /\/(reels?|tv)\//.test(url) ? 'Instagram reel' : 'Instagram post';
       case 'x':
         return 'Post on X';
       case 'reddit':
@@ -123,7 +123,7 @@ export function draftsFromShare(share: IncomingShare): ItemDraft[] {
     return [
       {
         type: 'link',
-        title: title || placeholderTitle('link', source),
+        title: title || placeholderTitle('link', source, url),
         titleIsGuess: !subject,
         text: note,
         url,

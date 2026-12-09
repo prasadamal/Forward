@@ -17,8 +17,21 @@ import { RemindersSection } from '../ui/Reminder';
 import { BillsDueSection } from '../ui/bills';
 import { dueSoon } from '../bills/plan';
 import { useBillDone } from '../bills/useBillDone';
+import { groupByDate } from '../utils/dateUtils';
+import { Item } from '../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+function greeting(now = new Date()): string {
+  const h = now.getHours();
+  return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+function pairs<T>(list: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += 2) out.push(list.slice(i, i + 2));
+  return out;
+}
 type Filter = 'all' | Extract<ItemType, 'link' | 'image' | 'video' | 'note' | 'file'>;
 
 const FILTERS: { key: Filter; label: string }[] = [
@@ -37,6 +50,8 @@ export default function HomeScreen() {
   const tree = useFolderTree();
   const counts = useFolderCounts();
   const lock = useVault(s => s.lock);
+  const importTipDismissed = useVault(s => s.settings.importTipDismissed);
+  const updateSettings = useVault(s => s.updateSettings);
   const notice = useVault(s => s.notice);
   const dismissNotice = useVault(s => s.dismissNotice);
   const [filter, setFilter] = useState<Filter>('all');
@@ -54,6 +69,21 @@ export default function HomeScreen() {
     [tree, counts],
   );
   const visible = useMemo(() => sortItems(filter === 'all' ? items : items.filter(i => i.type === filter)), [items, filter]);
+  // Pinned first, then grouped by day: Today, Yesterday, This week…
+  const rows = useMemo(() => {
+    const pinned = visible.filter(i => i.pinned);
+    const rest = visible.filter(i => !i.pinned);
+    const out: ({ kind: 'head'; key: string; label: string } | { kind: 'item'; key: string; item: Item })[] = [];
+    if (pinned.length) {
+      out.push({ kind: 'head', key: 'h-pinned', label: 'Pinned' });
+      pinned.forEach(item => out.push({ kind: 'item', key: item.id, item }));
+    }
+    for (const g of groupByDate(rest, i => i.createdAt)) {
+      out.push({ kind: 'head', key: `h-${g.label}`, label: g.label });
+      g.items.forEach(item => out.push({ kind: 'item', key: item.id, item }));
+    }
+    return out;
+  }, [visible]);
   const typeCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const i of items) m.set(i.type, (m.get(i.type) ?? 0) + 1);
@@ -64,30 +94,44 @@ export default function HomeScreen() {
     <View>
       <View style={styles.titleRow}>
         <View style={{ flex: 1 }}>
-          <Txt variant="largeTitle">Forward</Txt>
           <Txt variant="caption" color={c.textSecondary}>
-            {items.length} saved · encrypted on this phone
+            {greeting()} · {items.length} saved, encrypted here
+          </Txt>
+          <Txt variant="largeTitle" style={{ marginTop: 4 }}>
+            What are you looking for?
           </Txt>
         </View>
-        <IconButton name="search" label="Search" onPress={() => nav.navigate('Search')} />
         <IconButton name="lock-closed-outline" label="Lock now" onPress={() => void lock()} />
       </View>
 
       <Pressable
         onPress={() => nav.navigate('Search')}
-        style={[styles.searchStub, { backgroundColor: c.surfaceAlt }]}
+        style={[styles.searchStub, { backgroundColor: c.surface, borderColor: c.border }]}
         accessibilityRole="search"
         accessibilityLabel="Search everything"
       >
-        <Ionicons name="search" size={17} color={c.textMuted} />
+        <Ionicons name="search" size={18} color={c.textMuted} />
         <Txt variant="body" color={c.textMuted}>
-          Search places, topics, notes…
+          Try “cafés in Bangalore”
         </Txt>
       </Pressable>
 
       {notice ? (
         <View style={styles.block}>
           <Banner tone="success" icon="shield-checkmark" title="Upgraded to an encrypted vault" body={notice} onClose={dismissNotice} />
+        </View>
+      ) : null}
+
+      {items.length < 15 && !importTipDismissed ? (
+        <View style={styles.block}>
+          <Banner
+            tone="success"
+            icon="download-outline"
+            title="Bring in what you’ve already saved"
+            body="Instagram saves, YouTube Watch later, Maps places, Keep notes, bookmarks and passwords."
+            onPress={() => nav.navigate('Import')}
+            onClose={() => void updateSettings({ importTipDismissed: true })}
+          />
         </View>
       ) : null}
 
@@ -114,28 +158,28 @@ export default function HomeScreen() {
       {topFolders.length ? (
         <>
           <View style={styles.sectionHead}>
-            <Txt variant="h3">Folders</Txt>
+            <Txt variant="h2">Folders</Txt>
             <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Folders' })} hitSlop={8} accessibilityRole="button">
               <Txt variant="caption" color={c.accent}>
                 See all
               </Txt>
             </Pressable>
           </View>
-          <FlatList
-            horizontal
-            data={topFolders}
-            keyExtractor={f => f.id}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: space.lg }}
-            renderItem={({ item: f }) => (
-              <FolderTile folder={f} count={counts.total.get(f.id) ?? 0} onPress={() => nav.navigate('Folder', { folderId: f.id })} />
-            )}
-          />
+          <View style={styles.grid}>
+            {pairs(topFolders.slice(0, 4)).map(row => (
+              <View key={row.map(f => f.id).join()} style={styles.gridRow}>
+                {row.map(f => (
+                  <FolderTile key={f.id} folder={f} count={counts.total.get(f.id) ?? 0} onPress={() => nav.navigate('Folder', { folderId: f.id })} />
+                ))}
+                {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+              </View>
+            ))}
+          </View>
         </>
       ) : null}
 
       <View style={styles.sectionHead}>
-        <Txt variant="h3">Recently forwarded</Txt>
+        <Txt variant="h2">Just saved</Txt>
       </View>
       <FlatList
         horizontal
@@ -158,15 +202,25 @@ export default function HomeScreen() {
   return (
     <Screen>
       <FlatList
-        data={visible}
-        keyExtractor={i => i.id}
+        data={rows}
+        keyExtractor={r => r.key}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingBottom: 120 }}
-        renderItem={({ item }) => (
-          <View style={{ paddingHorizontal: space.lg }}>
-            <ItemRow item={item} folderLabel={folderLabelFor(tree, item)} onPress={() => nav.navigate('Item', { itemId: item.id })} />
-          </View>
-        )}
+        renderItem={({ item: row }) =>
+          row.kind === 'head' ? (
+            <Txt variant="label" color={c.textMuted} style={styles.groupHead}>
+              {row.label}
+            </Txt>
+          ) : (
+            <View style={{ paddingHorizontal: space.lg }}>
+              <ItemRow
+                item={row.item}
+                folderLabel={folderLabelFor(tree, row.item)}
+                onPress={() => nav.navigate('Item', { itemId: row.item.id })}
+              />
+            </View>
+          )
+        }
         ListEmptyComponent={
           <EmptyState
             emoji="📮"
@@ -201,11 +255,15 @@ const styles = StyleSheet.create({
     gap: space.sm,
     marginHorizontal: space.lg,
     marginTop: space.lg,
-    height: 42,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
+    height: 50,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: space.lg,
   },
+  grid: { paddingHorizontal: space.lg, gap: space.sm },
+  gridRow: { flexDirection: 'row', gap: space.sm },
   block: { paddingHorizontal: space.lg, marginTop: space.md },
+  groupHead: { paddingHorizontal: space.lg, marginTop: space.md, marginBottom: space.sm },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -220,7 +278,7 @@ const styles = StyleSheet.create({
     bottom: space.xl,
     width: 60,
     height: 60,
-    borderRadius: 30,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,

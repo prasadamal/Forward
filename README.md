@@ -102,6 +102,14 @@ npx eas build --profile development --platform android   # or ios
 npx eas build --profile production --platform all
 ```
 
+### Test APK without Expo build minutes
+
+Every push to the `claude/forward-ai-memory` branch (and **Actions › Android APK › Run
+workflow**, once the workflow is on `main`) builds an installable test APK on GitHub's own
+servers for free: `.github/workflows/android-apk.yml`. Download it from the run's
+**Artifacts**. It is signed with the standard debug key, so it is for test phones only; the
+Play Store needs your own upload key and an `.aab`.
+
 ### Releasing
 
 Start with [`store/RELEASE_CHECKLIST.md`](store/RELEASE_CHECKLIST.md): the owner steps in order and a
@@ -138,7 +146,7 @@ Checked against the store rules in force in October 2026:
 ## Development
 
 ```bash
-npm test           # 295 unit tests (classifier, URL tools, folder tree, repository on sql.js,
+npm test           # 309 unit tests (classifier, URL tools, folder tree, repository on sql.js,
                    # keyring, backups, share parsing, ingestion pipeline, wallet utils,
                    # Context Packs, the search-sentence understander, assistant links,
                    # bills: due dates, totals, reminders, watch lists)

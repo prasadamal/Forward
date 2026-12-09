@@ -1,32 +1,59 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useWalletItems } from '../store/selectors';
 import { ProtectFromCapture } from '../ui/ProtectFromCapture';
 import { displayHost } from '../ingest/urls';
-import { space, useTheme } from '../theme';
-import { EmptyState, Header, IconButton, ListRow, Screen, Section, Txt } from '../ui/primitives';
+import { radius, space, useTheme } from '../theme';
+import { EmptyState, Header, IconButton, ListRow, Screen, SearchField, Section, Txt } from '../ui/primitives';
 import { PaymentCard } from '../ui/PaymentCard';
 import { Sheet } from '../ui/Sheet';
+import { Item } from '../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+const AVATAR_COLORS = ['#E8590C', '#2F9E44', '#1C7ED6', '#AE3EC9', '#F08C00', '#0CA678', '#D6336C', '#5C7CFA'];
+
+/** A coloured letter for a login, so the list scans like a password manager's. */
+function LoginAvatar({ item }: { item: Item }) {
+  const name = (item.title || displayHost(item.meta.login?.website) || '?').trim();
+  const letter = name[0]?.toUpperCase() ?? '?';
+  const color = AVATAR_COLORS[[...name].reduce((n, ch) => n + ch.charCodeAt(0), 0) % AVATAR_COLORS.length];
+  return (
+    <View style={[styles.avatar, { backgroundColor: color + '22' }]}>
+      <Txt variant="bodyStrong" color={color}>
+        {letter}
+      </Txt>
+    </View>
+  );
+}
 
 export default function WalletScreen() {
   const { c } = useTheme();
   const nav = useNavigation<Nav>();
   const items = useWalletItems();
   const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState('');
 
   const { cards, logins, secrets } = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const hit = (i: Item) =>
+      !q ||
+      [i.title, i.meta.login?.username, i.meta.login?.website, i.meta.card?.issuer, i.meta.card?.last4]
+        .filter(Boolean)
+        .some(s => s!.toLowerCase().includes(q));
     const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title);
+    const list = items.filter(hit);
     return {
-      cards: items.filter(i => i.type === 'card').sort(byTitle),
-      logins: items.filter(i => i.type === 'login').sort(byTitle),
-      secrets: items.filter(i => i.type === 'secret').sort(byTitle),
+      cards: list.filter(i => i.type === 'card').sort(byTitle),
+      logins: list.filter(i => i.type === 'login').sort(byTitle),
+      secrets: list.filter(i => i.type === 'secret').sort(byTitle),
     };
-  }, [items]);
+  }, [items, query]);
+  const loginCount = items.filter(i => i.type === 'login').length;
 
   const add = (type: 'card' | 'login' | 'secret') => {
     setAdding(false);
@@ -36,7 +63,7 @@ export default function WalletScreen() {
   return (
     <Screen>
       <ProtectFromCapture id="wallet" />
-      <ScrollView contentContainerStyle={{ paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 48 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <Header
           title="Wallet"
           large
@@ -45,12 +72,55 @@ export default function WalletScreen() {
         />
         <View style={{ paddingHorizontal: space.lg }}>
           {!items.length ? (
-            <EmptyState
-              emoji="👛"
-              title="Your secure wallet"
-              body="Keep debit & credit cards, net-banking logins, Wi-Fi passwords and ID numbers here. Card numbers and passwords stay hidden until you confirm it’s you."
-              action={{ label: 'Add a card', icon: 'card-outline', onPress: () => add('card') }}
-            />
+            <>
+              <EmptyState
+                emoji="👛"
+                title="Your secure wallet"
+                body="Keep cards, net-banking logins, two-factor codes, Wi-Fi passwords and ID numbers here. They stay hidden until you confirm it’s you."
+                action={{ label: 'Add a password', icon: 'key-outline', onPress: () => add('login') }}
+              />
+              <Section>
+                <ListRow
+                  title="Import passwords"
+                  subtitle="From Google, Apple, 1Password, Bitwarden, LastPass…"
+                  icon="download-outline"
+                  chevron
+                  last
+                  onPress={() => nav.navigate('Import', { focus: 'passwords' })}
+                />
+              </Section>
+            </>
+          ) : (
+            <View style={{ marginBottom: space.lg }}>
+              <SearchField value={query} onChangeText={setQuery} placeholder="Search cards and passwords" />
+            </View>
+          )}
+
+          {loginCount && !query ? (
+            <View style={styles.tools}>
+              <Pressable
+                onPress={() => nav.navigate('PasswordHealth')}
+                style={({ pressed }) => [styles.tool, { backgroundColor: c.successSoft, opacity: pressed ? 0.85 : 1 }]}
+                accessibilityRole="button"
+              >
+                <Ionicons name="shield-checkmark-outline" size={22} color={c.success} />
+                <Txt variant="bodyStrong">Password health</Txt>
+                <Txt variant="small" color={c.textSecondary}>
+                  Weak, reused, old
+                </Txt>
+              </Pressable>
+              <Pressable
+                onPress={() => nav.navigate('Import', { focus: 'passwords' })}
+                style={({ pressed }) => [styles.tool, { backgroundColor: c.accentSoft, opacity: pressed ? 0.85 : 1 }]}
+                accessibilityRole="button"
+              >
+                <Ionicons name="download-outline" size={22} color={c.accent} />
+                <Txt variant="bodyStrong">Import</Txt>
+                <Txt variant="small" color={c.textSecondary}>
+                  From other managers
+                </Txt>
+              </Pressable>
+            </View>
           ) : null}
 
           {cards.length ? (
@@ -69,14 +139,22 @@ export default function WalletScreen() {
           ) : null}
 
           {logins.length ? (
-            <Section title="Passwords">
+            <Section title={`Passwords · ${logins.length}`}>
               {logins.map((l, i) => (
                 <ListRow
                   key={l.id}
                   title={l.title}
-                  subtitle={l.meta.login?.username || displayHost(l.meta.login?.website)}
-                  icon="key-outline"
-                  iconColor="#2EBD85"
+                  subtitle={[l.meta.login?.username, displayHost(l.meta.login?.website)].filter(Boolean).join(' · ') || 'Login'}
+                  left={<LoginAvatar item={l} />}
+                  right={
+                    l.meta.login?.hasTotp ? (
+                      <View style={[styles.badge, { backgroundColor: c.accentSoft }]}>
+                        <Txt variant="small" color={c.accent} style={{ fontWeight: '700' }}>
+                          2FA
+                        </Txt>
+                      </View>
+                    ) : undefined
+                  }
                   chevron
                   last={i === logins.length - 1}
                   onPress={() => nav.navigate('Item', { itemId: l.id })}
@@ -101,22 +179,29 @@ export default function WalletScreen() {
               ))}
             </Section>
           ) : null}
+
+          {query && !cards.length && !logins.length && !secrets.length ? (
+            <EmptyState emoji="🔍" title="Nothing matches" body={`No card, password or note matches “${query.trim()}”.`} />
+          ) : null}
         </View>
       </ScrollView>
 
       <Sheet visible={adding} onClose={() => setAdding(false)} title="Add to wallet">
         <View style={{ paddingHorizontal: space.lg }}>
           <Section>
+            <ListRow title="Password" subtitle="With a generator and two-factor codes" icon="key-outline" iconColor="#2EBD85" chevron onPress={() => add('login')} />
             <ListRow title="Debit or credit card" subtitle="Number, expiry, CVV and PIN" icon="card-outline" chevron onPress={() => add('card')} />
-            <ListRow title="Password" subtitle="Net banking, email, apps — with a generator" icon="key-outline" iconColor="#2EBD85" chevron onPress={() => add('login')} />
+            <ListRow title="Secure note" subtitle="Wi-Fi, locker codes, ID numbers…" icon="lock-closed-outline" iconColor="#FF7A45" chevron onPress={() => add('secret')} />
             <ListRow
-              title="Secure note"
-              subtitle="Wi-Fi, locker codes, ID numbers…"
-              icon="lock-closed-outline"
-              iconColor="#FF7A45"
+              title="Import passwords"
+              subtitle="From another password manager"
+              icon="download-outline"
               chevron
               last
-              onPress={() => add('secret')}
+              onPress={() => {
+                setAdding(false);
+                nav.navigate('Import', { focus: 'passwords' });
+              }}
             />
           </Section>
         </View>
@@ -127,4 +212,8 @@ export default function WalletScreen() {
 
 const styles = StyleSheet.create({
   label: { marginBottom: space.sm, marginLeft: space.xs },
+  tools: { flexDirection: 'row', gap: space.sm, marginBottom: space.xl },
+  tool: { flex: 1, padding: space.lg, borderRadius: radius.xl, gap: 2 },
+  avatar: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  badge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
 });

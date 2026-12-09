@@ -62,8 +62,8 @@ export default function BillsScreen() {
           ) : null}
 
           {spend.length ? (
-            <Card style={{ marginTop: space.md }}>
-              <Txt variant="label" color={c.textMuted}>
+            <Card style={{ marginTop: space.md, backgroundColor: c.accentSoft, borderColor: 'transparent' }}>
+              <Txt variant="label" color={c.accent}>
                 Regular spending
               </Txt>
               {spend.map(line => (
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
     padding: space.md,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: space.sm,
   },

@@ -30,6 +30,7 @@ describe('schema', () => {
     expect(tables.map(t => t.name)).toEqual([
       'bill_payments',
       'bills',
+      'blob_parts',
       'blobs',
       'folders',
       'item_folders',
@@ -309,5 +310,50 @@ describe('bills', () => {
     await repo.recordPayments(b.id, [{ dueAt: 100, paidAt: 90, auto: false }], 200);
     await repo.deleteBill(b.id);
     expect(await repo.listPayments()).toEqual([]);
+  });
+});
+
+describe('big files in pieces', () => {
+  async function* parts(...chunks: number[][]) {
+    for (const c of chunks) yield new Uint8Array(c);
+  }
+
+  it('stores a file piece by piece and reads it back the same, piece by piece or whole', async () => {
+    const item = await repo.createItem({ type: 'video', title: 'clip', source: 'shared' });
+    const size = await repo.putBlobParts(item.id, 'original', { mime: 'video/mp4' }, parts([1, 2, 3], [4, 5], [6]));
+    expect(size).toBe(6);
+    expect(await repo.getItem(item.id)).toMatchObject({ hasBlob: true });
+    expect(await repo.getBlobInfo(item.id, 'original')).toEqual({ mime: 'video/mp4', size: 6 });
+    const seen: number[][] = [];
+    expect(await repo.readBlobParts(item.id, 'original', p => void seen.push([...p]))).toBe(true);
+    expect(seen).toEqual([[1, 2, 3], [4, 5], [6]]);
+    expect([...(await repo.getBlob(item.id, 'original'))!.data]).toEqual([1, 2, 3, 4, 5, 6]);
+    expect((await repo.stats()).bytes).toBe(6);
+  });
+
+  it('reads a small file as one piece', async () => {
+    const item = await repo.createItem({
+      type: 'file',
+      title: 'small',
+      source: 'shared',
+      blobs: [{ kind: 'original', blob: { mime: 'application/pdf', data: new Uint8Array([9, 9]) } }],
+    });
+    const seen: number[][] = [];
+    await repo.readBlobParts(item.id, 'original', p => void seen.push([...p]));
+    expect(seen).toEqual([[9, 9]]);
+    expect(await repo.readBlobParts('missing', 'original', () => undefined)).toBe(false);
+  });
+
+  it('a failed read stores nothing, and deleting the item removes its pieces', async () => {
+    const item = await repo.createItem({ type: 'video', title: 'clip', source: 'shared' });
+    async function* broken() {
+      yield new Uint8Array([1]);
+      throw new Error('disk');
+    }
+    await expect(repo.putBlobParts(item.id, 'original', { mime: 'video/mp4' }, broken())).rejects.toThrow('disk');
+    expect(await repo.getBlobInfo(item.id, 'original')).toBeNull();
+    await repo.putBlobParts(item.id, 'original', { mime: 'video/mp4' }, parts([1], [2]));
+    await repo.deleteItems([item.id]);
+    expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM blob_parts'))?.n).toBe(0);
   });
 });

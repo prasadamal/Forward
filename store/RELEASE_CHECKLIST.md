@@ -5,7 +5,7 @@ What is already done in the repository, and what only the owner can do. Work top
 ## Done in the repository
 
 - [x] App ID `com.prasadamal.forward` on both platforms; Expo SDK 55 (Android API 36, Xcode 26).
-- [x] CI on every push and pull request: typecheck, 295 unit tests, Android and iOS bundles,
+- [x] CI on every push and pull request: typecheck, 309 unit tests, Android and iOS bundles,
       native project generation including the iOS share extension.
 - [x] Privacy policy text (`PRIVACY.md`) and a workflow that publishes it as a web page.
 - [x] In-app link to the policy (Settings › Privacy & security).
@@ -30,7 +30,10 @@ What is already done in the repository, and what only the owner can do. Work top
 8. **Listings.** Paste `LISTING.md`, upload real screenshots, complete the forms from
    `DATA_SAFETY.md`.
 9. **Production builds and submit.** `npx eas build --profile production --platform all`,
-   then `npx eas submit --profile production --platform android` (and `ios`).
+   then `npx eas submit --profile production --platform android` (and `ios`). Android uploads
+   go to **Closed testing** (`alpha`, as a draft): only Closed testing counts toward the
+   12-testers-for-14-days rule, Internal testing does not. Roll each draft out to testers in
+   Play Console.
 
 ## Device test (run on one Android phone and one iPhone)
 
@@ -105,3 +108,46 @@ so the upgrade is tested too.
 | B15 | Export a backup, erase, restore it | Bills, payment history and watch lists come back; no duplicate on a second restore |
 | B16 | Ask an AI about any folder, Exact text | No bill names or amounts anywhere (bills are never shared) |
 | B17 | Erase vault | No bill reminders fire afterwards |
+
+## Device test: fixes from the first phone test (8 December 2026)
+
+| # | Do | Expect |
+| --- | --- | --- |
+| C1 | Share an Instagram reel | The receipt never spins for more than ~15 s; it then says Instagram doesn't share details and offers the note box. With luck it shows "Reel by @account" and a picture |
+| C2 | Android phone with fingerprint (with or without face unlock) | Onboarding, lock screen and Settings say "fingerprint", never "Face ID" |
+| C3 | Android phone with no fingerprint or face set up | No biometric option anywhere; Change passcode offers "your phone's screen lock" only if the phone has one |
+| C4 | Share a 40–200 MB video or file (e.g. an APK) | Saved; the video plays; Share sends the whole file; the app doesn't freeze or crash |
+| C5 | Share a file over 500 MB | "larger than 500 MB", nothing saved |
+| C6 | Home with a few days of saves | Grouped under Today / Yesterday / This week; Instagram and YouTube items show their logos; the source tag is readable |
+
+## Device test: import from other apps (added 9 December 2026)
+
+| # | Do | Expect |
+| --- | --- | --- |
+| D1 | Instagram › Download your information › Saved, JSON. Import the ZIP | "Instagram · Saved posts and reels" with the right count; collections become folders; items show @account and, a few seconds later, pictures |
+| D2 | Same Instagram export as HTML | The same posts come in (no collections) |
+| D3 | Google Takeout with YouTube (playlists only), Maps (your places) and Saved, and Keep, in one ZIP | Groups for Watch later / each playlist, Saved places, each Maps list, Keep notes; YouTube titles fill in over the next minutes |
+| D4 | Import the same file again | "0 saved", everything counted as already in Forward; no duplicate folders |
+| D5 | WhatsApp › your own chat › Export chat › Without media › share to Forward | "Import this WhatsApp chat?" → Import → links and notes groups, both ticked |
+| D6 | Export a group chat the same way | Only links ticked; "Messages as notes" unticked |
+| D7 | Chrome bookmarks HTML (exported on a computer) | Bookmarks come in under their folder names |
+| D8 | TikTok, Reddit, Facebook, LinkedIn exports (if available) | Favourites / saved posts appear; TikTok likes unticked by default |
+| D9 | Apple Notes › Share › Export as Markdown, pick 3 files | Three notes with the right titles |
+| D10 | "Paste links" with a mix of text and links | Only the links are found |
+| D11 | A 1 GB+ Takeout ZIP (all products) | Reading takes a while but doesn't crash; only saved-items files are opened |
+| D12 | Lock the phone during a big import | Nothing half-saved breaks the app; importing again adds the rest |
+
+## Device test: password manager (added 9 December 2026)
+
+| # | Do | Expect |
+| --- | --- | --- |
+| E1 | Export from Google Password Manager (CSV) and import it | Logins land in Wallet; Done screen says to delete the CSV; the file in Downloads is untouched (delete it yourself) |
+| E2 | Bitwarden / 1Password / Apple Passwords CSV | Same; logins with a TOTP column show a 2FA badge |
+| E3 | Add a login, tap the dice | Generator sheet: length chips, numbers/symbols/capitals switches, "Another", "Use this" |
+| E4 | Paste a 2FA setup key (e.g. GitHub "Can't scan?" key) | The login shows a 6-digit code that matches Google Authenticator, with a countdown |
+| E5 | Change a login's password and save | "Previous passwords (1)" appears under the login |
+| E6 | Wallet › Password health | Score, weak / reused / old counts; tapping one opens the login |
+| E7 | Copy a password on Android 13+ | The "copied" bubble shows dots, not the password; clipboard empty after 45 s |
+| E8 | Copy a password on iPhone with a Mac nearby on the same Apple ID | It can't be pasted on the Mac; it's gone after 45 s even if Forward was closed |
+| E9 | Wallet search for a site or username | Only matching cards and logins are shown |
+

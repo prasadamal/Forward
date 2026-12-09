@@ -2,20 +2,27 @@ import React, { memo } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { isWalletType, Item } from '../types';
-import { SOURCE_INFO, TYPE_INFO } from '../constants/palette';
+import { SOURCE_ICON, SOURCE_INFO, TYPE_INFO } from '../constants/palette';
 import { radius, space, useTheme } from '../theme';
 import { useImageUri } from '../store/thumbs';
 import { formatRelativeDate } from '../utils/dateUtils';
 import { displayHost } from '../ingest/urls';
+import { firstLine } from '../organizer/text';
 import { IconName, Txt } from './primitives';
 import { BRAND_LABEL } from '../wallet/cards';
 
+/**
+ * Where it came from: a coloured dot plus the app's name in readable text (the
+ * brand colour alone on a tinted background failed contrast in dark mode).
+ */
 export function SourceBadge({ item, compact }: { item: Item; compact?: boolean }) {
+  const { c } = useTheme();
   if (item.source === 'manual') return null;
   const info = SOURCE_INFO[item.source] ?? SOURCE_INFO.web;
   return (
-    <View style={[styles.badge, { backgroundColor: info.color + '22' }]}>
-      <Text style={[styles.badgeText, { color: info.color }]} numberOfLines={1}>
+    <View style={[styles.badge, { backgroundColor: c.surfaceAlt }]}>
+      <View style={[styles.dot, { backgroundColor: info.color }]} />
+      <Text style={[styles.badgeText, { color: c.textSecondary }]} numberOfLines={1}>
         {compact ? info.label : item.source === 'web' && item.url ? displayHost(item.url) : info.label}
       </Text>
     </View>
@@ -25,14 +32,13 @@ export function SourceBadge({ item, compact }: { item: Item; compact?: boolean }
 export function TypeIcon({ item, size = 52 }: { item: Item; size?: number }) {
   const { c } = useTheme();
   const info = TYPE_INFO[item.type];
-  const color = item.type === 'link' ? SOURCE_INFO[item.source]?.color ?? c.accent : c.accent;
+  const isLink = item.type === 'link';
+  const color = isLink ? SOURCE_INFO[item.source]?.color ?? c.accent : c.accent;
+  // Links show their app's logo (Instagram, YouTube…) rather than a generic chain.
+  const icon = item.sensitive && !isWalletType(item.type) ? 'lock-closed' : isLink ? SOURCE_ICON[item.source] ?? info.icon : info.icon;
   return (
-    <View style={[styles.thumb, { width: size, height: size, backgroundColor: color + '1F' }]}>
-      <Ionicons
-        name={(item.sensitive && !isWalletType(item.type) ? 'lock-closed' : info.icon) as IconName}
-        size={size * 0.42}
-        color={color}
-      />
+    <View style={[styles.thumb, { width: size, height: size, backgroundColor: color + '26' }]}>
+      <Ionicons name={icon as IconName} size={size * 0.46} color={color} />
     </View>
   );
 }
@@ -63,8 +69,16 @@ function subtitleFor(item: Item): string {
     }
     case 'login':
       return item.meta.login?.username || displayHost(item.meta.login?.website) || 'Login';
-    case 'link':
-      return item.meta.link?.author || item.text || displayHost(item.url);
+    case 'link': {
+      // Say something new: who posted it, or what it says. The app's name is already on the badge.
+      const link = item.meta.link;
+      const author = link?.author ? (item.source === 'instagram' || item.source === 'x' || item.source === 'threads' ? `@${link.author.replace(/^@/, '')}` : link.author) : '';
+      const words = firstLine(item.text) || firstLine(link?.description);
+      if (author && words) return `${author} · ${words}`;
+      if (author || words) return author || words;
+      if (item.source === 'instagram' || item.source === 'facebook') return link?.previewAt ? '' : 'Add a note so it’s easy to find';
+      return item.source === 'web' ? '' : displayHost(item.url);
+    }
     case 'image':
     case 'video':
     case 'file':
@@ -161,7 +175,16 @@ function ImageTileBase({ item, size, onPress }: { item: Item; size: number; onPr
 export const ImageTile = memo(ImageTileBase);
 
 const styles = StyleSheet.create({
-  badge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill, maxWidth: 140 },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    maxWidth: 150,
+  },
+  dot: { width: 7, height: 7, borderRadius: 4 },
   badgeText: { fontSize: 11, fontWeight: '700' },
   thumb: { borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   row: {

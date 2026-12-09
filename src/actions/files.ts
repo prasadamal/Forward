@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { IncomingFile, IncomingShare, Item } from '../types';
 import { withAutoLockSuspended } from '../security/autoLock';
 import { mimeFromName, baseName } from '../ingest/shareParser';
-import { deleteQuietly, writeTempFile } from '../ingest/media';
+import { deleteQuietly } from '../ingest/media';
 import { useVault } from '../store/vault';
 import { newId } from '../utils/ids';
 
@@ -59,14 +59,15 @@ export function localShare(files: IncomingFile[], folderId?: string): IncomingSh
  */
 export async function shareItemOut(item: Item): Promise<void> {
   if (item.hasBlob) {
-    const blob = await useVault.getState().getBlob(item.id, 'original');
-    if (!blob) return;
-    const name = item.meta.media?.fileName || `${item.title || 'forward'}.${blob.mime.split('/')[1] ?? 'bin'}`;
-    const uri = writeTempFile(blob.data, name);
+    // Decrypted piece by piece, so big videos don't have to fit in memory.
+    const opened = await useVault
+      .getState()
+      .openBlobAsFile(item.id, mime => item.meta.media?.fileName || `${item.title || 'forward'}.${mime.split('/')[1] ?? 'bin'}`);
+    if (!opened) return;
     try {
-      await withAutoLockSuspended(() => Sharing.shareAsync(uri, { mimeType: blob.mime, dialogTitle: item.title }));
+      await withAutoLockSuspended(() => Sharing.shareAsync(opened.uri, { mimeType: opened.mime, dialogTitle: item.title }));
     } finally {
-      deleteQuietly(uri);
+      deleteQuietly(opened.uri);
     }
     return;
   }

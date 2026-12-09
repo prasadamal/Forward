@@ -34,4 +34,8 @@ export type RootStackParamList = {
   Watchlist: { service: string };
   /** Preview of a Context Pack before it is shared with an AI app. */
   AskAI: { folderId?: string; itemIds?: string[]; scope?: string; question?: string };
+  /** Import from other apps (Instagram, Takeout, bookmarks, password managers…). */
+  Import: { focus?: 'passwords'; shared?: { uri: string; name: string } } | undefined;
+  /** Weak, reused and old passwords. */
+  PasswordHealth: undefined;
 };

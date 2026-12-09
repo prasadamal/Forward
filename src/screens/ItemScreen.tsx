@@ -22,6 +22,7 @@ import { SourceBadge, TypeIcon } from '../ui/items';
 import { FolderPickerSheet } from '../ui/folders';
 import { PaymentCard } from '../ui/PaymentCard';
 import { SecretField } from '../ui/SecretField';
+import { TotpCode } from '../ui/TotpCode';
 import { useReveal } from '../ui/useReveal';
 import { formatCardNumber } from '../wallet/cards';
 import { toast } from '../ui/Toast';
@@ -103,8 +104,21 @@ export default function ItemScreen() {
   const [picking, setPicking] = useState(false);
   const [reminding, setReminding] = useState(false);
 
+  const enrich = useVault(s => s.enrich);
+  const [showHistory, setShowHistory] = useState(false);
+
   // Forget decrypted secrets when leaving or when the item changes.
   useEffect(() => () => setSecret(null), [itemId]);
+
+  // An imported link (or one saved offline) gets its title and picture when it's opened.
+  const needsPreview =
+    item?.type === 'link' &&
+    !!item.url &&
+    !item.meta.link?.previewAt &&
+    Date.now() - (item.meta.link?.previewTriedAt ?? 0) > 6 * 60 * 60 * 1000;
+  useEffect(() => {
+    if (needsPreview) enrich(itemId);
+  }, [needsPreview, itemId, enrich]);
 
   if (!item) {
     return (
@@ -379,6 +393,51 @@ export default function ItemScreen() {
                 if (s?.login?.password) await copy(s.login.password, 'Password');
               }}
             />
+            {login.hasTotp ? (
+              revealed && secret?.login?.totp ? (
+                <TotpCode secret={secret.login.totp} onCopy={code => void copy(code, 'Code')} />
+              ) : (
+                <Pressable onPress={reveal} style={[styles.totpHidden, { backgroundColor: c.accentSoft }]} accessibilityRole="button">
+                  <Ionicons name="timer-outline" size={20} color={c.accent} />
+                  <Txt variant="bodyStrong" color={c.accent} style={{ flex: 1 }}>
+                    Show two-factor code
+                  </Txt>
+                  <Ionicons name="chevron-forward" size={18} color={c.accent} />
+                </Pressable>
+              )
+            ) : null}
+            {revealed && secret?.note ? (
+              <View style={[styles.noteBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <Txt variant="small" color={c.textMuted} style={{ marginBottom: 4 }}>
+                  Notes
+                </Txt>
+                <Txt variant="body" selectable>
+                  {secret.note}
+                </Txt>
+              </View>
+            ) : null}
+            {revealed && secret?.login?.history?.length ? (
+              <View style={{ marginTop: space.sm }}>
+                <Pressable onPress={() => setShowHistory(v => !v)} style={styles.infoRow} accessibilityRole="button">
+                  <Ionicons name="time-outline" size={18} color={c.textMuted} />
+                  <Txt variant="body" style={{ flex: 1 }}>
+                    Previous passwords ({secret.login.history.length})
+                  </Txt>
+                  <Ionicons name={showHistory ? 'chevron-up' : 'chevron-down'} size={18} color={c.textMuted} />
+                </Pressable>
+                {showHistory
+                  ? secret.login.history.map((h, i) => (
+                      <SecretField
+                        key={i}
+                        label={`Until ${new Date(h.changedAt).toLocaleDateString()}`}
+                        value={h.password}
+                        revealed
+                        onCopy={() => void copy(h.password, 'Old password')}
+                      />
+                    ))
+                  : null}
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -517,6 +576,7 @@ export default function ItemScreen() {
 }
 
 const styles = StyleSheet.create({
+  totpHidden: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.lg, marginBottom: space.md },
   watchCard: {
     flexDirection: 'row',
     alignItems: 'center',

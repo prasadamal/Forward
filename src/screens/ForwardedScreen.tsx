@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -8,6 +8,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
 import { useFolderTree, useItem } from '../store/selectors';
 import { IngestOutcome } from '../ingest/ingest';
+import { exportKind } from '../import/guides';
 import { MAX_FILE_BYTES } from '../ingest/mediaTypes';
 import { pathLabel } from '../folders/tree';
 import { Source } from '../types';
@@ -22,7 +23,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'Forwarded'>;
 
 function failureText(o: Extract<IngestOutcome, { status: 'failed' }>): string {
-  if (o.reason === 'too-large') return `${o.name ?? 'File'} is larger than ${formatBytes(MAX_FILE_BYTES)}.`;
+  if (o.reason === 'too-large') return `${o.name ?? 'File'} is larger than ${formatBytes(o.limit ?? MAX_FILE_BYTES)}.`;
   if (o.reason === 'unreadable') return `${o.name ?? 'A file'} couldn’t be read.`;
   return `${o.name ?? 'Something'} couldn’t be saved.`;
 }
@@ -43,6 +44,12 @@ function Result({
   const tree = useFolderTree();
   const item = useItem(outcome.status === 'failed' ? undefined : outcome.itemId);
   const linkPreviews = useVault(s => s.settings.linkPreviews);
+  // Never spin forever: after 15 seconds, stop waiting and ask for a word instead.
+  const [gaveUp, setGaveUp] = React.useState(false);
+  React.useEffect(() => {
+    const t = setTimeout(() => setGaveUp(true), 15_000);
+    return () => clearTimeout(t);
+  }, []);
 
   if (outcome.status === 'failed') {
     return (
@@ -57,7 +64,13 @@ function Result({
   if (!item) return null;
 
   const folders = item.folderIds.filter(id => tree.byId.has(id));
-  const reading = item.type === 'link' && linkPreviews && !item.meta.link?.previewAt && item.filing === 'auto';
+  const reading =
+    !gaveUp &&
+    item.type === 'link' &&
+    linkPreviews &&
+    !item.meta.link?.previewAt &&
+    !item.meta.link?.previewTriedAt &&
+    item.filing === 'auto';
 
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, flexDirection: 'column', alignItems: 'stretch' }]}>
@@ -144,16 +157,40 @@ export default function ForwardedScreen() {
   useEffect(() => {
     if (!share || started.current) return;
     started.current = true;
-    takeShare(share.id);
-    processShare(share)
-      .then(o => {
-        setOutcomes(o);
-        if (o.some(x => x.status === 'saved')) {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-        }
-      })
-      .catch(e => setFailed(e instanceof Error ? e.message : String(e)));
-  }, [share, processShare, takeShare]);
+    const run = () => {
+      takeShare(share.id);
+      processShare(share)
+        .then(o => {
+          setOutcomes(o);
+          if (o.some(x => x.status === 'saved')) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+          }
+        })
+        .catch(e => setFailed(e instanceof Error ? e.message : String(e)));
+    };
+    // A WhatsApp "Export chat", a Takeout ZIP or a bookmarks file: offer to bring in what's inside.
+    const file = share.files.length === 1 ? share.files[0] : undefined;
+    const kind = file ? exportKind(file.name, share.subject) : null;
+    if (file && kind) {
+      Alert.alert(
+        `Import this ${kind}?`,
+        'Forward can bring in the links and notes inside it, so each becomes its own saved item. Or keep it as one file.',
+        [
+          { text: 'Keep as a file', style: 'cancel', onPress: run },
+          {
+            text: 'Import',
+            onPress: () => {
+              takeShare(share.id);
+              nav.replace('Import', { shared: { uri: file.uri, name: file.name } });
+            },
+          },
+        ],
+        { cancelable: false },
+      );
+      return;
+    }
+    run();
+  }, [share, processShare, takeShare, nav]);
 
   const saved = (outcomes ?? []).filter((o): o is Extract<IngestOutcome, { status: 'saved' }> => o.status === 'saved');
   const single = saved.length === 1 ? saved[0] : null;

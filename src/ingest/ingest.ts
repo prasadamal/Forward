@@ -4,12 +4,12 @@ import { draftsFromShare, ItemDraft } from './drafts';
 import { LinkPreview } from './linkPreview';
 import { autoFileItem, classifyInputFor, pruneEmptyAutoFolders } from '../organizer/fileItem';
 import { tidy } from '../organizer/text';
-import { FileTooLargeError, PreparedImage } from './mediaTypes';
+import { FileTooLargeError, INLINE_MAX_BYTES, MAX_FILE_BYTES, PreparedImage } from './mediaTypes';
 
 export type IngestOutcome =
   | { status: 'saved'; itemId: string; type: ItemType }
   | { status: 'duplicate'; itemId: string; type: ItemType }
-  | { status: 'failed'; reason: string; name?: string };
+  | { status: 'failed'; reason: string; name?: string; /** For 'too-large': the limit crossed. */ limit?: number };
 
 /** Platform services, injected so the pipeline can be tested without native modules. */
 export interface IngestDeps {
@@ -19,6 +19,10 @@ export interface IngestDeps {
   downloadThumbnail: (url: string) => Promise<StoredBlob | null>;
   prepareImage: (uri: string, mime: string, size?: number, width?: number, height?: number) => Promise<PreparedImage>;
   readFileBytes: (uri: string) => Promise<Uint8Array>;
+  /** Reads a big file piece by piece. */
+  readFileChunks: (uri: string) => AsyncIterable<Uint8Array>;
+  /** Size of a file on disk, if known. */
+  fileSize: (uri: string) => number | undefined;
   /** Deletes our temporary copy of an imported file (never user files). */
   deleteImportedCopy: (uri: string) => void;
   now: () => number;
@@ -42,7 +46,15 @@ async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string):
 
   const blobs: { kind: 'original' | 'thumb'; blob: StoredBlob }[] = [];
   const file = draft.file;
-  if (file) {
+  // Big videos and files are stored in pieces after the item exists (see below).
+  const fileSize = file && draft.type !== 'image' ? (file.size ?? deps.fileSize(file.uri)) : undefined;
+  // Unknown size: stream it too, so nothing big is ever read whole by accident.
+  const streamed = !!file && draft.type !== 'image' && (fileSize === undefined || fileSize > INLINE_MAX_BYTES);
+  if (file && fileSize !== undefined && fileSize > MAX_FILE_BYTES) {
+    deps.deleteImportedCopy(file.uri);
+    return { status: 'failed', reason: 'too-large', name: file.name, limit: MAX_FILE_BYTES };
+  }
+  if (file && !streamed) {
     try {
       if (draft.type === 'image') {
         const img = await deps.prepareImage(file.uri, file.mimeType, file.size, file.width, file.height);
@@ -56,8 +68,8 @@ async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string):
         });
       }
     } catch (e) {
-      const reason = e instanceof FileTooLargeError ? 'too-large' : 'unreadable';
-      return { status: 'failed', reason, name: file.name };
+      if (e instanceof FileTooLargeError) return { status: 'failed', reason: 'too-large', name: file.name, limit: e.limit };
+      return { status: 'failed', reason: 'unreadable', name: file.name };
     } finally {
       deps.deleteImportedCopy(file.uri);
     }
@@ -74,6 +86,9 @@ async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string):
     folderIds: folderId ? [folderId] : [],
     meta: {
       ...(draft.type === 'link' ? { link: { autoTitle: draft.titleIsGuess } } : {}),
+      ...(file && streamed
+        ? { media: { mime: file.mimeType, size: fileSize!, width: file.width, height: file.height, fileName: file.name } }
+        : {}),
       ...(file && original
         ? {
             media: {
@@ -88,6 +103,18 @@ async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string):
     },
     blobs,
   });
+
+  if (file && streamed) {
+    try {
+      await repo.putBlobParts(item.id, 'original', { mime: file.mimeType, width: file.width, height: file.height }, deps.readFileChunks(file.uri));
+    } catch (e) {
+      await repo.deleteItems([item.id]);
+      if (e instanceof FileTooLargeError) return { status: 'failed', reason: 'too-large', name: file.name, limit: e.limit };
+      return { status: 'failed', reason: 'unreadable', name: file.name };
+    } finally {
+      deps.deleteImportedCopy(file.uri);
+    }
+  }
 
   if (!folderId && deps.settings().autoFile) {
     await autoFileItem(repo, item.id, classifyInputFor(item, { hint: draft.hint }));
@@ -120,8 +147,18 @@ export async function enrichLink(itemId: string, deps: IngestDeps): Promise<void
   if (!item?.url || item.trashedAt) return;
 
   const preview = await deps.fetchPreview(item.url);
-  // Nothing came back (offline, blocked…): leave previewAt unset so it's retried later.
-  if (!preview.title && !preview.description && !preview.imageUrl && !preview.author) return;
+  // Nothing came back (offline, Instagram's login wall…): note that we tried, so the receipt stops
+  // saying "Reading the link…" and asks for a word instead. previewAt stays unset, so it's retried later.
+  if (!preview.title && !preview.description && !preview.imageUrl && !preview.author) {
+    const latest = await repo.getItem(itemId);
+    if (latest) {
+      await repo.updateItem(itemId, {
+        meta: { ...latest.meta, link: { ...latest.meta.link, previewTriedAt: deps.now() } },
+      });
+      deps.onChange();
+    }
+    return;
+  }
   const fresh = await repo.getItem(itemId);
   if (!fresh) return;
 

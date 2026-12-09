@@ -23,18 +23,35 @@ import { exportBackup as writeBackup, importBackup as readBackup, MergeResult } 
 import { importLegacyData } from '../db/legacyImport';
 import { enrichLink, IngestDeps, IngestOutcome, ingestShare } from '../ingest/ingest';
 import { fetchLinkPreview } from '../ingest/linkPreview';
-import { clearLeftoverTempFiles, deleteImportedCopy, downloadThumbnail, prepareImage, readFileBytes } from '../ingest/media';
+import {
+  clearLeftoverTempFiles,
+  deleteImportedCopy,
+  downloadThumbnail,
+  fileSize,
+  prepareImage,
+  readFileBytes,
+  readFileChunks,
+  writeTempFileStreamed,
+} from '../ingest/media';
 import { autoFileItem, classifyInputFor } from '../organizer/fileItem';
 import { buildTree, uniqueChildName } from '../folders/tree';
 import { folderColor } from '../constants/palette';
 import { clearPendingSecret } from '../security/clipboard';
 import { clearThumbCache } from './thumbs';
 import { normalizePhrase } from '../organizer/text';
+import { scanFiles } from '../import/detect';
+import { readSourceFiles } from '../import/zip';
+import { ImportOptions, ImportResult, saveImport } from '../import/save';
+import { ImportGroup, ImportScan } from '../import/types';
 
 export type VaultStatus = 'booting' | 'setup' | 'locked' | 'unlocked' | 'orphaned' | 'failed';
 
 const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const REVEAL_GRACE_MS = 60 * 1000;
+
+/** Imported links waiting for their title and picture. Cleared on lock. */
+const enrichQueue: string[] = [];
+let enrichRunning = false;
 
 interface VaultStore {
   status: VaultStatus;
@@ -83,6 +100,8 @@ interface VaultStore {
   getSecret: (id: string) => Promise<ItemSecret | null>;
   setSecret: (id: string, secret: ItemSecret | null) => Promise<void>;
   getBlob: (id: string, kind: BlobKind) => Promise<StoredBlob | null>;
+  /** Decrypts a stored file to a temporary file (piece by piece), for sharing or playing. Delete it after use. */
+  openBlobAsFile: (id: string, name: (mime: string) => string) => Promise<{ uri: string; mime: string } | null>;
   enrich: (id: string) => void;
 
   updateSettings: (patch: Partial<VaultSettings>) => Promise<void>;
@@ -102,6 +121,12 @@ interface VaultStore {
   takeShare: (id: string) => IncomingShare | undefined;
   processShare: (share: IncomingShare) => Promise<IngestOutcome[]>;
 
+  /** Reads a file picked for "Import from other apps". The picked copy is deleted afterwards. */
+  scanImportFile: (uri: string, name: string) => Promise<ImportScan>;
+  runImport: (groups: ImportGroup[], options: ImportOptions, onProgress?: (done: number, total: number) => void) => Promise<ImportResult>;
+  /** Fetches titles and pictures for many links, one at a time, in the background. */
+  enrichMany: (ids: string[]) => void;
+
   exportBackup: (password: string) => Promise<string>;
   importBackup: (uri: string, password: string) => Promise<MergeResult>;
 }
@@ -115,6 +140,8 @@ function ingestDeps(get: () => VaultStore): IngestDeps {
     downloadThumbnail,
     prepareImage,
     readFileBytes,
+    readFileChunks: uri => readFileChunks(uri),
+    fileSize,
     deleteImportedCopy,
     now: () => Date.now(),
     onChange: () => scheduleReload(get),
@@ -210,7 +237,16 @@ export const useVault = create<VaultStore>((set, get) => {
     if (settings.linkPreviews) {
       const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
       items
-        .filter(i => i.type === 'link' && i.url && !i.trashedAt && !i.meta.link?.previewAt && i.createdAt > weekAgo)
+        .filter(
+          i =>
+            i.type === 'link' &&
+            i.url &&
+            !i.trashedAt &&
+            !i.meta.link?.previewAt &&
+            i.createdAt > weekAgo &&
+            // A site that refused recently (Instagram) isn't asked again on every unlock.
+            Date.now() - (i.meta.link?.previewTriedAt ?? 0) > 6 * 60 * 60 * 1000,
+        )
         .slice(0, 10)
         .forEach(i => get().enrich(i.id));
     }
@@ -301,6 +337,7 @@ export const useVault = create<VaultStore>((set, get) => {
       if (get().status !== 'unlocked') return;
       await clearPendingSecret();
       clearThumbCache();
+      enrichQueue.length = 0;
       await closeSession();
       set({ status: 'locked', folders: [], items: [], bills: [], revealUntil: 0, keyringState: await keyring.getState() });
     },
@@ -455,6 +492,14 @@ export const useVault = create<VaultStore>((set, get) => {
 
     getBlob: (id, kind) => getSession().repo.getBlob(id, kind),
 
+    openBlobAsFile: async (id, name) => {
+      const { repo } = getSession();
+      const info = await repo.getBlobInfo(id, 'original');
+      if (!info) return null;
+      const uri = await writeTempFileStreamed(name(info.mime), sink => repo.readBlobParts(id, 'original', sink));
+      return { uri, mime: info.mime };
+    },
+
     enrich: id => {
       if (!hasSession() || !get().settings.linkPreviews) return;
       enrichLink(id, ingestDeps(get)).catch(() => undefined);
@@ -572,6 +617,45 @@ export const useVault = create<VaultStore>((set, get) => {
         if (o.status === 'saved' && o.type === 'link') get().enrich(o.itemId);
       }
       return outcomes;
+    },
+
+    // ── Import from other apps ──
+    scanImportFile: async (uri, name) => {
+      try {
+        return scanFiles(await readSourceFiles(name, readFileChunks(uri)));
+      } finally {
+        deleteImportedCopy(uri);
+      }
+    },
+
+    runImport: async (groups, options, onProgress) => {
+      const { repo } = getSession();
+      const result = await saveImport(groups, options, { repo, now: Date.now, onProgress });
+      await get().reload();
+      // Newest first: those are the ones people look at right after importing.
+      const byDate = new Map(get().items.map(i => [i.id, i.createdAt]));
+      get().enrichMany([...result.linkIds].sort((a, b) => (byDate.get(b) ?? 0) - (byDate.get(a) ?? 0)));
+      return result;
+    },
+
+    enrichMany: ids => {
+      if (!get().settings.linkPreviews) return;
+      enrichQueue.push(...ids.filter(id => !enrichQueue.includes(id)));
+      if (enrichRunning) return;
+      enrichRunning = true;
+      void (async () => {
+        try {
+          while (enrichQueue.length && hasSession() && get().settings.linkPreviews) {
+            const id = enrichQueue.shift()!;
+            await enrichLink(id, ingestDeps(get)).catch(() => undefined);
+            // Gentle on the sites (and the battery): about one link a second.
+            await new Promise(res => setTimeout(res, 900));
+          }
+        } finally {
+          enrichRunning = false;
+          if (!hasSession()) enrichQueue.length = 0;
+        }
+      })();
     },
 
     // ── Backups ──

@@ -251,17 +251,28 @@ export function BillsDueSection({
   const { c } = useTheme();
   if (!bills.length) return null;
   const now = Date.now();
+  // One line that says it all: "2 bills due soon · ₹18,649" (per currency when mixed).
+  const totals = new Map<string, number>();
+  for (const b of bills) if (b.amount) totals.set(b.currency, (totals.get(b.currency) ?? 0) + b.amount);
+  const totalText = [...totals].map(([cur, sum]) => formatMoney(sum, cur)).join(' + ');
   return (
     <View style={{ paddingHorizontal: space.lg, marginTop: space.xl }}>
-      <View style={homeStyles.head}>
-        <Txt variant="h3">Due soon</Txt>
-        <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button">
-          <Txt variant="caption" color={c.accent}>
-            All bills
-          </Txt>
+      <View style={[homeStyles.list, { backgroundColor: c.accentSoft, borderColor: 'transparent' }]}>
+        <Pressable onPress={onSeeAll} accessibilityRole="button" style={homeStyles.head}>
+          <View style={{ flex: 1 }}>
+            <Txt variant="h3">
+              {bills.length} {bills.length === 1 ? 'bill' : 'bills'} due soon
+            </Txt>
+            <Txt variant="small" color={c.textSecondary}>
+              Tap ✓ when paid · see all bills
+            </Txt>
+          </View>
+          {totalText ? (
+            <Txt variant="h3" color={c.accent}>
+              {totalText}
+            </Txt>
+          ) : null}
         </Pressable>
-      </View>
-      <View style={[homeStyles.list, { backgroundColor: c.surface, borderColor: c.border }]}>
         {bills.slice(0, 4).map(b => (
           <View key={b.id} style={{ paddingHorizontal: space.md }}>
             <BillRow bill={b} now={now} onPress={() => onOpen(b.id)} onDone={() => onDone(b)} />
@@ -273,6 +284,6 @@ export function BillsDueSection({
 }
 
 const homeStyles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
-  list: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xs },
+  list: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', paddingBottom: space.xs },
 });

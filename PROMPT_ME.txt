@@ -110,10 +110,59 @@ Built (branch claude/forward-ai-memory):
   splitting a subscription with friends, SMS bill reading (needs SMS permission: don't).
 - Tests: 265 → 295.
 
+4d. FIRST REAL-PHONE FEEDBACK — 8 DECEMBER 2026 (Android APK built on GitHub Actions)
+-----------------------------------------------------------------------------------
+- Instagram receipt spun "Reading the link…" forever: fixed (a refused preview is remembered,
+  and the receipt stops after 15 s and asks for a word). Instagram's public embed page now
+  also gives a picture and "Reel by @account" when there is no caption.
+- "Face ID" shown on Android: fixed. iPhone says Face ID / Touch ID; Android says
+  fingerprint / face unlock and prefers the fingerprint sensor.
+- 30 MB file limit: now 500 MB. Files over 8 MB are stored as 4 MB encrypted pieces
+  (database v3, table blob_parts), read and written piece by piece.
+- Lists: app logos instead of a chain icon, readable source tag, a useful second line
+  (@account · caption), Home grouped by Today / Yesterday / This week…
+- APKs: .github/workflows/android-apk.yml builds a debug-signed arm64 APK on GitHub for free
+  (do NOT use Expo/EAS builds: their free quota is small).
+- Review pass: photos (incl. GIFs) are still read whole, so they keep a 50 MB cap; videos and
+  files of unknown size are always read piece by piece; a file the app can't open for
+  piece-by-piece reading is first copied natively into the cache. Tests: 295 → 309.
+- Known limit: if the app is locked in the middle of saving a very big file, that save fails
+  (nothing half-saved is kept) and the file has to be shared again.
+
+4e. NEW LOOK — 9 DECEMBER 2026: "C · WARM" (chosen from a 5-option design board)
+-----------------------------------------------------------------------------------
+- Warm cream background (dark mode: deep brown-black), coral accent, Space Grotesk headings
+  (bundled in the app, nothing downloaded at runtime), rounder cards.
+- Home: "Good evening · N saved, encrypted here" + "What are you looking for?", a big search
+  bar, folders as a 2x2 grid of soft-coloured tiles, a coral "N bills due soon · ₹total" card.
+- Lock screen: "Welcome back", a large "Unlock with fingerprint" button above the PIN pad.
+- Bills: the monthly-spend card is coral. Tab bar: flat, coral active tab.
+- Colours checked for readable contrast in light and dark. Code: src/theme/index.ts.
+
+4f. 9 DECEMBER 2026 (LATER): IMPORT FROM OTHER APPS + PASSWORD MANAGER + SECURITY PASS
+-----------------------------------------------------------------------------------
+- Import from other apps (Settings › Import, Home tip, Wallet › Import): Instagram/Threads
+  saved posts (+ collections), YouTube playlists incl. Watch later (Google Takeout), Google
+  Maps starred places and lists, Google Keep, browser bookmarks, WhatsApp/Telegram chat exports
+  (a WhatsApp "Export chat" shared to Forward asks to import), TikTok favourites, Reddit,
+  Facebook, LinkedIn, Pinterest, Markdown/text notes, "Paste links", and password CSVs (Google,
+  Apple, 1Password, Bitwarden, LastPass, Firefox, Dashlane, KeePass). X has no official export
+  of bookmarks: use a browser add-on's CSV or Paste links. Code: src/import/ (fflate unzips
+  ZIPs as they stream). Imported links get titles/pictures in the background, ~1 per second.
+- Password manager: generator sheet, stronger strength check (name+year = weak), two-factor
+  codes (TOTP, works offline), hidden notes and previous passwords on logins, Password health
+  (weak / reused / older than a year), Wallet search, coloured letters and a 2FA badge.
+- Security pass: copied secrets marked sensitive on Android and this-device-only + expiring on
+  iPhone (new local module modules/forward-secure-clipboard), no shared content in logs,
+  leftover picker copies wiped at launch, keyboard suggestions off in secret note fields.
+- Not done yet: Android Autofill / iOS Password AutoFill (needs a native service), QR-code
+  scanning for 2FA (paste the setup key instead), passkeys.
+- Tests 309 → 342. Device tables D1–D12 and E1–E9 in store/RELEASE_CHECKLIST.md.
+
 5. TECHNICAL MAP
 ----------------
 Expo SDK 55, TypeScript, SQLCipher, expo-share-intent pinned to 6.1.1 (Android patch in
-patches/), no backend. 295 unit tests (npm test) + typecheck. Expo account prasadaamals-team.
+patches/), no backend. 342 unit tests (npm test) + typecheck. Expo account prasadaamals-team.
 An Android APK was built on Expo (20 Nov); reminders need a fresh native build.
 Not yet tested on a real phone: share sheet, reminders permission/notification, App Group,
 and everything in the AI memory and Bills features (device tables in store/RELEASE_CHECKLIST.md).
