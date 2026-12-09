@@ -50,6 +50,8 @@ export default function HomeScreen() {
   const tree = useFolderTree();
   const counts = useFolderCounts();
   const lock = useVault(s => s.lock);
+  const importTipDismissed = useVault(s => s.settings.importTipDismissed);
+  const updateSettings = useVault(s => s.updateSettings);
   const notice = useVault(s => s.notice);
   const dismissNotice = useVault(s => s.dismissNotice);
   const [filter, setFilter] = useState<Filter>('all');
@@ -117,6 +119,19 @@ export default function HomeScreen() {
       {notice ? (
         <View style={styles.block}>
           <Banner tone="success" icon="shield-checkmark" title="Upgraded to an encrypted vault" body={notice} onClose={dismissNotice} />
+        </View>
+      ) : null}
+
+      {items.length < 15 && !importTipDismissed ? (
+        <View style={styles.block}>
+          <Banner
+            tone="success"
+            icon="download-outline"
+            title="Bring in what you’ve already saved"
+            body="Instagram saves, YouTube Watch later, Maps places, Keep notes, bookmarks and passwords."
+            onPress={() => nav.navigate('Import')}
+            onClose={() => void updateSettings({ importTipDismissed: true })}
+          />
         </View>
       ) : null}
 

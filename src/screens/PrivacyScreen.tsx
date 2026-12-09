@@ -28,12 +28,17 @@ const SECTIONS: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'eye-off-outline',
     title: 'Secrets stay hidden',
-    body: 'Card numbers, CVVs, PINs and passwords are only loaded when you open them and confirm it’s you. Screens with secrets block screenshots, and copied secrets are wiped from the clipboard.',
+    body: 'Card numbers, CVVs, PINs, passwords and two-factor keys are only loaded when you open them and confirm it’s you. Screens with secrets block screenshots. A copied secret is marked sensitive on Android (hidden in the “copied” preview), stays on this iPhone (no copying to your Mac or iPad), and is wiped from the clipboard after the time you choose.',
+  },
+  {
+    icon: 'download-outline',
+    title: 'Importing from other apps',
+    body: 'Forward never signs in to Instagram, Google or any other app. You download your own data from them and choose the file; it is read on this phone and Forward deletes its temporary copy straight away. A passwords file holds everything in plain text, so delete it yourself once it’s imported.',
   },
   {
     icon: 'globe-outline',
     title: 'What goes online',
-    body: 'Only link previews: when you forward a link, Forward asks that site, its image server or its public preview service (YouTube, X) for the title and thumbnail so it can sort it. Some apps, like Instagram, hide post details from anyone not logged in; a short note does the job instead. You can turn previews off in Settings; sorting then works from the text you share.',
+    body: 'Only link previews: when you forward or import a link, Forward asks that site, its image server or its public preview service (YouTube, X) for the title and thumbnail so it can sort it. Some apps, like Instagram, hide post details from anyone not logged in; a short note does the job instead. You can turn previews off in Settings; sorting then works from the text you share.',
   },
   {
     icon: 'sparkles-outline',

@@ -1,4 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
+import { requireOptionalNativeModule } from 'expo';
+
+/** modules/forward-secure-clipboard: sensitive (Android) / this-device-only + expiring (iOS) copies. */
+interface NativeSecureClipboard {
+  setSecretAsync(text: string, expiresInSeconds: number): Promise<boolean>;
+  clearAsync(): Promise<boolean>;
+}
+const secure = requireOptionalNativeModule<NativeSecureClipboard>('ForwardSecureClipboard');
 
 /**
  * Copies a secret and wipes the clipboard after a delay. JavaScript timers
@@ -17,7 +25,7 @@ async function clearNow(): Promise<void> {
   if (timer) clearTimeout(timer);
   timer = null;
   try {
-    await Clipboard.setStringAsync('');
+    if (!(secure && (await secure.clearAsync()))) await Clipboard.setStringAsync('');
   } catch {
     // ignore
   }
@@ -28,7 +36,13 @@ export async function copyText(value: string): Promise<void> {
 }
 
 export async function copySecret(value: string, clearAfterSeconds: number): Promise<void> {
-  await Clipboard.setStringAsync(value);
+  let done = false;
+  try {
+    done = !!secure && (await secure.setSecretAsync(value, clearAfterSeconds));
+  } catch {
+    done = false;
+  }
+  if (!done) await Clipboard.setStringAsync(value);
   if (timer) clearTimeout(timer);
   timer = null;
   if (clearAfterSeconds <= 0) {

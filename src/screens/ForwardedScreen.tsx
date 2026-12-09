@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -8,6 +8,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
 import { useFolderTree, useItem } from '../store/selectors';
 import { IngestOutcome } from '../ingest/ingest';
+import { exportKind } from '../import/guides';
 import { MAX_FILE_BYTES } from '../ingest/mediaTypes';
 import { pathLabel } from '../folders/tree';
 import { Source } from '../types';
@@ -156,16 +157,40 @@ export default function ForwardedScreen() {
   useEffect(() => {
     if (!share || started.current) return;
     started.current = true;
-    takeShare(share.id);
-    processShare(share)
-      .then(o => {
-        setOutcomes(o);
-        if (o.some(x => x.status === 'saved')) {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-        }
-      })
-      .catch(e => setFailed(e instanceof Error ? e.message : String(e)));
-  }, [share, processShare, takeShare]);
+    const run = () => {
+      takeShare(share.id);
+      processShare(share)
+        .then(o => {
+          setOutcomes(o);
+          if (o.some(x => x.status === 'saved')) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+          }
+        })
+        .catch(e => setFailed(e instanceof Error ? e.message : String(e)));
+    };
+    // A WhatsApp "Export chat", a Takeout ZIP or a bookmarks file: offer to bring in what's inside.
+    const file = share.files.length === 1 ? share.files[0] : undefined;
+    const kind = file ? exportKind(file.name, share.subject) : null;
+    if (file && kind) {
+      Alert.alert(
+        `Import this ${kind}?`,
+        'Forward can bring in the links and notes inside it, so each becomes its own saved item. Or keep it as one file.',
+        [
+          { text: 'Keep as a file', style: 'cancel', onPress: run },
+          {
+            text: 'Import',
+            onPress: () => {
+              takeShare(share.id);
+              nav.replace('Import', { shared: { uri: file.uri, name: file.name } });
+            },
+          },
+        ],
+        { cancelable: false },
+      );
+      return;
+    }
+    run();
+  }, [share, processShare, takeShare, nav]);
 
   const saved = (outcomes ?? []).filter((o): o is Extract<IngestOutcome, { status: 'saved' }> => o.status === 'saved');
   const single = saved.length === 1 ? saved[0] : null;

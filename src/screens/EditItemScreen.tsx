@@ -25,8 +25,9 @@ import {
   last4,
   luhnValid,
 } from '../wallet/cards';
-import { DEFAULT_PASSWORD_OPTIONS, generatePassword, passwordStrength } from '../wallet/passwords';
-import { secureRandomBytes } from '../utils/ids';
+import { passwordStrength } from '../wallet/passwords';
+import { parseTotp } from '../wallet/totp';
+import { PasswordGeneratorSheet } from '../ui/PasswordGenerator';
 import { ProtectFromCapture } from '../ui/ProtectFromCapture';
 import { radius, space, useTheme } from '../theme';
 import { Button, Chip, Header, ListRow, Screen, Scroll, Section, TextField, Txt } from '../ui/primitives';
@@ -106,6 +107,11 @@ export default function EditItemScreen() {
   const [website, setWebsite] = useState(login?.website ?? '');
   const [username, setUsername] = useState(login?.username ?? '');
   const [password, setPassword] = useState('');
+  const [totp, setTotp] = useState('');
+  const [loginNotes, setLoginNotes] = useState('');
+  const [generating, setGenerating] = useState(false);
+  // What was saved before this edit, so fields this form doesn't show (history) are kept.
+  const [loaded, setLoaded] = useState<ItemSecret | null>(null);
   // Secure note
   const [secretNote, setSecretNote] = useState('');
 
@@ -119,7 +125,10 @@ export default function EditItemScreen() {
       setNumber(s.card?.number ?? '');
       setCvv(s.card?.cvv ?? '');
       setPin(s.card?.pin ?? '');
+      setLoaded(s);
       setPassword(s.login?.password ?? '');
+      setTotp(s.login?.totp ?? '');
+      if (s.login) setLoginNotes(s.note ?? '');
       setSecretNote(s.note ?? '');
     });
     return () => {
@@ -155,6 +164,7 @@ export default function EditItemScreen() {
       if (pin && !/^\d{4,6}$/.test(pin)) e.pin = '4–6 digits';
     }
     if (type === 'login' && !password && !username) e.username = 'Add a username or password';
+    if (type === 'login' && totp.trim() && !parseTotp(totp)) e.totp = 'That doesn’t look like a setup key. Copy the key (letters A–Z and 2–7) or the otpauth:// link.';
     if (type === 'secret' && !secretNote.trim()) e.secretNote = 'Write the secret';
     if (type === 'secret' && !title.trim()) e.title = 'Give it a name';
     setErrors(e);
@@ -174,9 +184,24 @@ export default function EditItemScreen() {
         meta = { ...meta, card: { ...previewMeta, last4: last4(number) } };
         finalTitle = finalTitle || [issuer.trim(), BRAND_LABEL[brand], kind !== 'other' ? `${kind} card` : 'card'].filter(Boolean).join(' ');
       } else if (type === 'login') {
-        secret = { login: { password } };
+        const now = Date.now();
+        const before = loaded?.login;
+        const changed = !!before && before.password !== password;
+        // Keep the last 10 passwords, in case a change on the website didn't go through.
+        const history = changed && before.password
+          ? [{ password: before.password, changedAt: now }, ...(before.history ?? [])].slice(0, 10)
+          : before?.history;
+        secret = { login: { password, totp: totp.trim() || undefined, history }, note: loginNotes.trim() || undefined };
         const site = website.trim();
-        meta = { ...meta, login: { username: username.trim(), website: site } };
+        meta = {
+          ...meta,
+          login: {
+            username: username.trim(),
+            website: site,
+            hasTotp: !!totp.trim(),
+            passwordChangedAt: changed || !isEdit ? now : meta.login?.passwordChangedAt ?? existing?.createdAt,
+          },
+        };
         finalTitle = finalTitle || site.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0] || 'Login';
       } else if (type === 'secret') {
         secret = { note: secretNote };
@@ -356,10 +381,10 @@ export default function EditItemScreen() {
                 autoCorrect={false}
                 right={
                   <Pressable
-                    onPress={() => setPassword(generatePassword(DEFAULT_PASSWORD_OPTIONS, secureRandomBytes))}
+                    onPress={() => setGenerating(true)}
                     hitSlop={8}
                     accessibilityRole="button"
-                    accessibilityLabel="Generate a strong password"
+                    accessibilityLabel="Make a strong password"
                     style={{ padding: 4 }}
                   >
                     <Ionicons name="dice-outline" size={20} color={c.accent} />
@@ -367,6 +392,27 @@ export default function EditItemScreen() {
                 }
               />
               <StrengthBar password={password} />
+              <TextField
+                label="Two-factor key (optional)"
+                value={totp}
+                onChangeText={setTotp}
+                secure
+                autoCapitalize="characters"
+                autoCorrect={false}
+                error={errors.totp}
+                hint="When a site turns on two-step sign-in, tap “Can’t scan the QR code?” and paste the key here. Forward then shows the 6-digit codes, offline."
+              />
+              <TextField
+                label="Notes (hidden)"
+                value={loginNotes}
+                onChangeText={setLoginNotes}
+                multiline
+                autoCorrect={false}
+                spellCheck={false}
+                autoComplete="off"
+                importantForAutofill="no"
+                hint="Security questions, recovery codes, customer ID…"
+              />
               <TextField label="Name (optional)" value={title} onChangeText={setTitle} placeholder="Defaults to the website" />
             </>
           ) : null}
@@ -380,6 +426,9 @@ export default function EditItemScreen() {
                 onChangeText={setSecretNote}
                 multiline
                 autoCorrect={false}
+                spellCheck={false}
+                autoComplete="off"
+                importantForAutofill="no"
                 error={errors.secretNote}
                 hint="Hidden until you reveal it, and never shown in search or lists."
               />
@@ -409,6 +458,7 @@ export default function EditItemScreen() {
             />
           ) : null}
 
+          {type === 'login' && !text ? null : (
           <TextField
             label={type === 'note' ? 'Note' : 'Notes'}
             value={text}
@@ -422,6 +472,7 @@ export default function EditItemScreen() {
                 : 'Optional'
             }
           />
+          )}
 
           <Section>
             <ListRow
@@ -453,6 +504,7 @@ export default function EditItemScreen() {
           ) : null}
         </Scroll>
       </KeyboardAvoidingView>
+      <PasswordGeneratorSheet visible={generating} onClose={() => setGenerating(false)} onUse={setPassword} />
       <FolderPickerSheet
         visible={picking}
         tree={tree}

@@ -14,6 +14,8 @@ import PrivacyScreen from '../screens/PrivacyScreen';
 import AskAIScreen from '../screens/AskAIScreen';
 import BillEditScreen from '../screens/BillEditScreen';
 import WatchlistScreen from '../screens/WatchlistScreen';
+import ImportScreen from '../screens/ImportScreen';
+import PasswordHealthScreen from '../screens/PasswordHealthScreen';
 import { ImageViewerScreen, VideoPlayerScreen } from '../screens/MediaViewers';
 import { useTheme } from '../theme';
 
@@ -32,6 +34,8 @@ export default function AppNavigator() {
       <Stack.Screen name="Privacy" component={PrivacyScreen} />
       <Stack.Screen name="BillEdit" component={BillEditScreen} />
       <Stack.Screen name="Watchlist" component={WatchlistScreen} />
+      <Stack.Screen name="Import" component={ImportScreen} />
+      <Stack.Screen name="PasswordHealth" component={PasswordHealthScreen} />
       <Stack.Group screenOptions={{ presentation: 'modal' }}>
         <Stack.Screen name="EditItem" component={EditItemScreen} />
         <Stack.Screen name="FolderEdit" component={FolderEditScreen} />

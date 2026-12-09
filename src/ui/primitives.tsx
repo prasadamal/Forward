@@ -291,9 +291,12 @@ export function ListRow({
   onSwitch,
   last,
   right,
+  left,
 }: {
   title: string;
   subtitle?: string;
+  /** Replaces the icon on the left (e.g. a coloured letter). */
+  left?: ReactNode;
   icon?: IconName;
   emoji?: string;
   iconColor?: string;
@@ -309,7 +312,8 @@ export function ListRow({
   const { c } = useTheme();
   const content = (
     <View style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }]}>
-      {icon || emoji ? (
+      {left}
+      {!left && (icon || emoji) ? (
         <View style={[styles.rowIcon, { backgroundColor: (iconColor ?? c.accent) + '22' }]}>
           {emoji ? (
             <Text style={{ fontSize: 17 }}>{emoji}</Text>

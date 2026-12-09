@@ -39,11 +39,19 @@ import { folderColor } from '../constants/palette';
 import { clearPendingSecret } from '../security/clipboard';
 import { clearThumbCache } from './thumbs';
 import { normalizePhrase } from '../organizer/text';
+import { scanFiles } from '../import/detect';
+import { readSourceFiles } from '../import/zip';
+import { ImportOptions, ImportResult, saveImport } from '../import/save';
+import { ImportGroup, ImportScan } from '../import/types';
 
 export type VaultStatus = 'booting' | 'setup' | 'locked' | 'unlocked' | 'orphaned' | 'failed';
 
 const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const REVEAL_GRACE_MS = 60 * 1000;
+
+/** Imported links waiting for their title and picture. Cleared on lock. */
+const enrichQueue: string[] = [];
+let enrichRunning = false;
 
 interface VaultStore {
   status: VaultStatus;
@@ -112,6 +120,12 @@ interface VaultStore {
   enqueueShare: (share: IncomingShare) => void;
   takeShare: (id: string) => IncomingShare | undefined;
   processShare: (share: IncomingShare) => Promise<IngestOutcome[]>;
+
+  /** Reads a file picked for "Import from other apps". The picked copy is deleted afterwards. */
+  scanImportFile: (uri: string, name: string) => Promise<ImportScan>;
+  runImport: (groups: ImportGroup[], options: ImportOptions, onProgress?: (done: number, total: number) => void) => Promise<ImportResult>;
+  /** Fetches titles and pictures for many links, one at a time, in the background. */
+  enrichMany: (ids: string[]) => void;
 
   exportBackup: (password: string) => Promise<string>;
   importBackup: (uri: string, password: string) => Promise<MergeResult>;
@@ -323,6 +337,7 @@ export const useVault = create<VaultStore>((set, get) => {
       if (get().status !== 'unlocked') return;
       await clearPendingSecret();
       clearThumbCache();
+      enrichQueue.length = 0;
       await closeSession();
       set({ status: 'locked', folders: [], items: [], bills: [], revealUntil: 0, keyringState: await keyring.getState() });
     },
@@ -602,6 +617,45 @@ export const useVault = create<VaultStore>((set, get) => {
         if (o.status === 'saved' && o.type === 'link') get().enrich(o.itemId);
       }
       return outcomes;
+    },
+
+    // ── Import from other apps ──
+    scanImportFile: async (uri, name) => {
+      try {
+        return scanFiles(await readSourceFiles(name, readFileChunks(uri)));
+      } finally {
+        deleteImportedCopy(uri);
+      }
+    },
+
+    runImport: async (groups, options, onProgress) => {
+      const { repo } = getSession();
+      const result = await saveImport(groups, options, { repo, now: Date.now, onProgress });
+      await get().reload();
+      // Newest first: those are the ones people look at right after importing.
+      const byDate = new Map(get().items.map(i => [i.id, i.createdAt]));
+      get().enrichMany([...result.linkIds].sort((a, b) => (byDate.get(b) ?? 0) - (byDate.get(a) ?? 0)));
+      return result;
+    },
+
+    enrichMany: ids => {
+      if (!get().settings.linkPreviews) return;
+      enrichQueue.push(...ids.filter(id => !enrichQueue.includes(id)));
+      if (enrichRunning) return;
+      enrichRunning = true;
+      void (async () => {
+        try {
+          while (enrichQueue.length && hasSession() && get().settings.linkPreviews) {
+            const id = enrichQueue.shift()!;
+            await enrichLink(id, ingestDeps(get)).catch(() => undefined);
+            // Gentle on the sites (and the battery): about one link a second.
+            await new Promise(res => setTimeout(res, 900));
+          }
+        } finally {
+          enrichRunning = false;
+          if (!hasSession()) enrichQueue.length = 0;
+        }
+      })();
     },
 
     // ── Backups ──

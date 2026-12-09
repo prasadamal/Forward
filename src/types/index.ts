@@ -94,6 +94,10 @@ export interface CardMeta {
 export interface LoginMeta {
   username: string;
   website: string;
+  /** A two-factor setup key is saved (the key itself is in the secret). */
+  hasTotp?: boolean;
+  /** When the password was last changed (ms), for the "old password" check. */
+  passwordChangedAt?: number;
 }
 
 /** "Remind me about this" (ms since epoch). Cleared when done. */
@@ -149,6 +153,10 @@ export interface CardSecret {
 
 export interface LoginSecret {
   password: string;
+  /** Two-factor setup key or otpauth:// link (src/wallet/totp.ts). */
+  totp?: string;
+  /** Earlier passwords, newest first (max 10), in case a change didn't stick. */
+  history?: { password: string; changedAt: number }[];
 }
 
 /** Secret payloads. Loaded from the database only when the user opens an item. */
@@ -208,6 +216,8 @@ export interface VaultSettings {
   smartAnswers: boolean;
   /** Show the bill's name and amount in its notification. Off: "A payment is due tomorrow". */
   billDetailsInNotifications: boolean;
+  /** The "Bring in what you've already saved" card on Home was closed. */
+  importTipDismissed: boolean;
 }
 
 export const DEFAULT_SETTINGS: VaultSettings = {
@@ -219,6 +229,7 @@ export const DEFAULT_SETTINGS: VaultSettings = {
   clipboardClearSeconds: 45,
   smartAnswers: false,
   billDetailsInNotifications: false,
+  importTipDismissed: false,
 };
 
 // ── Bills & subscriptions ────────────────────────────────────────────────

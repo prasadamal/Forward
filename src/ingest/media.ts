@@ -275,4 +275,7 @@ export function clearLeftoverTempFiles(): void {
   removeCacheDir('previews');
   removeCacheDir('backups');
   removeCacheDir(MEMORY_DIR);
+  // Copies made by the file picker (an imported passwords CSV, a backup) if the app
+  // closed before it could delete them.
+  removeCacheDir('DocumentPicker');
 }

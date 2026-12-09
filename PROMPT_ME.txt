@@ -139,10 +139,30 @@ Built (branch claude/forward-ai-memory):
 - Bills: the monthly-spend card is coral. Tab bar: flat, coral active tab.
 - Colours checked for readable contrast in light and dark. Code: src/theme/index.ts.
 
+4f. 9 DECEMBER 2026 (LATER): IMPORT FROM OTHER APPS + PASSWORD MANAGER + SECURITY PASS
+-----------------------------------------------------------------------------------
+- Import from other apps (Settings › Import, Home tip, Wallet › Import): Instagram/Threads
+  saved posts (+ collections), YouTube playlists incl. Watch later (Google Takeout), Google
+  Maps starred places and lists, Google Keep, browser bookmarks, WhatsApp/Telegram chat exports
+  (a WhatsApp "Export chat" shared to Forward asks to import), TikTok favourites, Reddit,
+  Facebook, LinkedIn, Pinterest, Markdown/text notes, "Paste links", and password CSVs (Google,
+  Apple, 1Password, Bitwarden, LastPass, Firefox, Dashlane, KeePass). X has no official export
+  of bookmarks: use a browser add-on's CSV or Paste links. Code: src/import/ (fflate unzips
+  ZIPs as they stream). Imported links get titles/pictures in the background, ~1 per second.
+- Password manager: generator sheet, stronger strength check (name+year = weak), two-factor
+  codes (TOTP, works offline), hidden notes and previous passwords on logins, Password health
+  (weak / reused / older than a year), Wallet search, coloured letters and a 2FA badge.
+- Security pass: copied secrets marked sensitive on Android and this-device-only + expiring on
+  iPhone (new local module modules/forward-secure-clipboard), no shared content in logs,
+  leftover picker copies wiped at launch, keyboard suggestions off in secret note fields.
+- Not done yet: Android Autofill / iOS Password AutoFill (needs a native service), QR-code
+  scanning for 2FA (paste the setup key instead), passkeys.
+- Tests 309 → 342. Device tables D1–D12 and E1–E9 in store/RELEASE_CHECKLIST.md.
+
 5. TECHNICAL MAP
 ----------------
 Expo SDK 55, TypeScript, SQLCipher, expo-share-intent pinned to 6.1.1 (Android patch in
-patches/), no backend. 309 unit tests (npm test) + typecheck. Expo account prasadaamals-team.
+patches/), no backend. 342 unit tests (npm test) + typecheck. Expo account prasadaamals-team.
 An Android APK was built on Expo (20 Nov); reminders need a fresh native build.
 Not yet tested on a real phone: share sheet, reminders permission/notification, App Group,
 and everything in the AI memory and Bills features (device tables in store/RELEASE_CHECKLIST.md).

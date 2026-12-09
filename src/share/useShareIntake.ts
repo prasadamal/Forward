@@ -42,8 +42,8 @@ export function useShareIntake(onShare: (share: IncomingShare) => void): void {
       recent.current.push({ sig, at: now });
       latest.current({ ...share, origin: 'share' });
     });
-    const errorSub = mod.addListener('onError', event => {
-      console.warn('[share] could not read shared content:', event?.value);
+    const errorSub = mod.addListener('onError', () => {
+      console.warn('[share] could not read shared content'); // never log the content itself
     });
     return () => {
       changeSub.remove();
