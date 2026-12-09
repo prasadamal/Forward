@@ -73,7 +73,7 @@ export function PinPad({
         <View key={row.join('')} style={styles.padRow}>
           {row.map(d => (
             <Key key={d} onPress={() => press(d)} label={d}>
-              <Txt variant="title" style={{ fontWeight: '500' }}>
+              <Txt variant="body" style={styles.digit}>
                 {d}
               </Txt>
             </Key>
@@ -94,7 +94,7 @@ export function PinPad({
           <View style={styles.keyBare} />
         )}
         <Key onPress={() => press('0')} label="0">
-          <Txt variant="title" style={{ fontWeight: '500' }}>
+          <Txt variant="body" style={styles.digit}>
             0
           </Txt>
         </Key>
@@ -106,12 +106,13 @@ export function PinPad({
   );
 }
 
-const KEY = 74;
+const KEY = 84;
 const styles = StyleSheet.create({
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginVertical: space.xl },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
-  pad: { alignSelf: 'center', gap: 14 },
-  padRow: { flexDirection: 'row', gap: 22, justifyContent: 'center' },
-  key: { width: KEY, height: KEY, borderRadius: KEY / 2, alignItems: 'center', justifyContent: 'center' },
-  keyBare: { width: KEY, height: KEY, alignItems: 'center', justifyContent: 'center' },
+  pad: { alignSelf: 'center', gap: 12 },
+  padRow: { flexDirection: 'row', gap: 16, justifyContent: 'center' },
+  key: { width: KEY, height: KEY - 10, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  digit: { fontSize: 26, lineHeight: 32, fontWeight: '500' },
+  keyBare: { width: KEY, height: KEY - 10, alignItems: 'center', justifyContent: 'center' },
 });

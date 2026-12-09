@@ -25,62 +25,73 @@ export interface Palette {
   keypad: string;
 }
 
+/**
+ * "Warm" look (chosen December 2026): cream and coral by day, warm charcoal and
+ * soft coral by night. Every text colour passes WCAG AA (4.5:1) on the
+ * backgrounds it is used on; checked with a contrast script, not by eye.
+ */
 const dark: Palette = {
-  bg: '#0B0B12',
-  surface: '#14141D',
-  surfaceAlt: '#1B1B27',
-  elevated: '#1F1F2D',
-  border: '#262636',
-  borderStrong: '#34344A',
-  text: '#F4F4F8',
-  textSecondary: '#A9A9BD',
-  textMuted: '#8C8CA6',
-  accent: '#8B7CF6',
-  accentSoft: 'rgba(139,124,246,0.16)',
-  onAccent: '#140B33',
-  success: '#34D399',
-  successSoft: 'rgba(52,211,153,0.14)',
+  bg: '#17130F',
+  surface: '#221D18',
+  surfaceAlt: '#2C2620',
+  elevated: '#2A241E',
+  border: '#352E27',
+  borderStrong: '#4A4037',
+  text: '#F6EFE6',
+  textSecondary: '#C9BDAE',
+  textMuted: '#A89B8B',
+  accent: '#FF8A5B',
+  accentSoft: 'rgba(255,138,91,0.16)',
+  onAccent: '#2A0E02',
+  success: '#4ADE80',
+  successSoft: 'rgba(74,222,128,0.14)',
   warning: '#FBBF24',
   warningSoft: 'rgba(251,191,36,0.14)',
   danger: '#F87171',
   dangerSoft: 'rgba(248,113,113,0.14)',
   overlay: 'rgba(0,0,0,0.6)',
-  tabBar: '#101018',
-  keypad: '#1B1B27',
+  tabBar: '#1B1612',
+  keypad: '#2C2620',
 };
 
 const light: Palette = {
-  bg: '#F5F5FA',
+  bg: '#FAF6F0',
   surface: '#FFFFFF',
-  surfaceAlt: '#EFEFF6',
+  surfaceAlt: '#F1EAE0',
   elevated: '#FFFFFF',
-  border: '#E4E4EE',
-  borderStrong: '#D2D2DF',
-  text: '#13131C',
-  textSecondary: '#55556A',
-  textMuted: '#6A6A80',
-  accent: '#6D5CE8',
-  accentSoft: 'rgba(109,92,232,0.10)',
+  border: '#EAE1D5',
+  borderStrong: '#D9CDBE',
+  text: '#1E1B16',
+  textSecondary: '#5F574C',
+  textMuted: '#6B6358',
+  accent: '#B93A12',
+  accentSoft: 'rgba(217,72,28,0.10)',
   onAccent: '#FFFFFF',
-  success: '#047857',
-  successSoft: 'rgba(5,150,105,0.10)',
-  warning: '#B45309',
-  warningSoft: 'rgba(217,119,6,0.12)',
-  danger: '#DC2626',
-  dangerSoft: 'rgba(220,38,38,0.10)',
-  overlay: 'rgba(10,10,20,0.45)',
-  tabBar: '#FFFFFF',
-  keypad: '#FFFFFF',
+  success: '#2F7D4F',
+  successSoft: 'rgba(47,125,79,0.10)',
+  warning: '#A85A00',
+  warningSoft: 'rgba(168,90,0,0.10)',
+  danger: '#B42318',
+  dangerSoft: 'rgba(180,35,24,0.09)',
+  overlay: 'rgba(30,27,22,0.45)',
+  tabBar: '#FFFDF9',
+  keypad: '#F1EAE0',
 };
 
-export const radius = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
+export const radius = { sm: 10, md: 14, lg: 20, xl: 26, pill: 999 } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
 
+/** Headings use Space Grotesk (bundled, loaded at start-up in App.tsx); body text the system font. */
+export const fonts = {
+  display: 'SpaceGrotesk_700Bold',
+  heading: 'SpaceGrotesk_600SemiBold',
+} as const;
+
 export const type = {
-  largeTitle: { fontSize: 32, fontWeight: '800' as const, letterSpacing: -0.6 },
-  title: { fontSize: 24, fontWeight: '800' as const, letterSpacing: -0.3 },
-  h2: { fontSize: 19, fontWeight: '700' as const },
-  h3: { fontSize: 16, fontWeight: '700' as const },
+  largeTitle: { fontSize: 32, fontFamily: fonts.display, letterSpacing: -0.6 },
+  title: { fontSize: 25, fontFamily: fonts.display, letterSpacing: -0.4 },
+  h2: { fontSize: 20, fontFamily: fonts.heading, letterSpacing: -0.2 },
+  h3: { fontSize: 17, fontFamily: fonts.heading },
   body: { fontSize: 15, fontWeight: '400' as const, lineHeight: 21 },
   bodyStrong: { fontSize: 15, fontWeight: '600' as const },
   caption: { fontSize: 13, fontWeight: '500' as const },

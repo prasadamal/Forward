@@ -58,22 +58,28 @@ function FolderRowBase({
 
 export const FolderRow = memo(FolderRowBase);
 
+/** A soft card tinted with the folder's own colour (the "Warm" look). Fills its grid cell. */
 export function FolderTile({ folder, count, onPress }: { folder: Folder; count: number; onPress: () => void }) {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${folder.name}, ${count} items`}
-      style={({ pressed }) => [styles.tile, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [
+        styles.tile,
+        { backgroundColor: folder.color + (dark ? '2E' : '24'), opacity: pressed ? 0.85 : 1 },
+      ]}
     >
-      <FolderBubble folder={folder} size={36} />
-      <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: space.sm }}>
-        {folder.name}
-      </Txt>
-      <Txt variant="small" color={c.textMuted}>
-        {count} {count === 1 ? 'item' : 'items'}
-      </Txt>
+      <Text style={{ fontSize: 26 }}>{folder.emoji}</Text>
+      <View>
+        <Txt variant="h3" numberOfLines={1}>
+          {folder.name}
+        </Txt>
+        <Txt variant="small" color={c.textSecondary}>
+          {count} saved
+        </Txt>
+      </View>
     </Pressable>
   );
 }
@@ -328,11 +334,11 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
   },
   tile: {
-    width: 132,
-    padding: space.md,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginRight: space.sm,
+    flex: 1,
+    minHeight: 104,
+    padding: space.lg,
+    borderRadius: radius.xl,
+    justifyContent: 'space-between',
   },
   crumbs: { alignItems: 'center', gap: 6, paddingHorizontal: space.lg, paddingBottom: space.sm },
   crumb: { flexDirection: 'row', alignItems: 'center', gap: 6 },

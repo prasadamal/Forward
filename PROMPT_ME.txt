@@ -129,6 +129,16 @@ Built (branch claude/forward-ai-memory):
 - Known limit: if the app is locked in the middle of saving a very big file, that save fails
   (nothing half-saved is kept) and the file has to be shared again.
 
+4e. NEW LOOK — 9 DECEMBER 2026: "C · WARM" (chosen from a 5-option design board)
+-----------------------------------------------------------------------------------
+- Warm cream background (dark mode: deep brown-black), coral accent, Space Grotesk headings
+  (bundled in the app, nothing downloaded at runtime), rounder cards.
+- Home: "Good evening · N saved, encrypted here" + "What are you looking for?", a big search
+  bar, folders as a 2x2 grid of soft-coloured tiles, a coral "N bills due soon · ₹total" card.
+- Lock screen: "Welcome back", a large "Unlock with fingerprint" button above the PIN pad.
+- Bills: the monthly-spend card is coral. Tab bar: flat, coral active tab.
+- Colours checked for readable contrast in light and dark. Code: src/theme/index.ts.
+
 5. TECHNICAL MAP
 ----------------
 Expo SDK 55, TypeScript, SQLCipher, expo-share-intent pinned to 6.1.1 (Android patch in

@@ -217,7 +217,9 @@ export function Chip({
   count?: number;
 }) {
   const { c } = useTheme();
-  const tint = color ?? c.accent;
+  // Selected chips are ink on cream (or cream on ink at night): readable in both modes.
+  const tint = color ?? c.text;
+  const onTint = color ? '#FFFFFF' : c.bg;
   return (
     <Pressable
       onPress={onPress}
@@ -233,11 +235,11 @@ export function Chip({
       ]}
     >
       {icon ? <Text style={{ fontSize: 13 }}>{icon}</Text> : null}
-      <Txt variant="caption" color={selected ? '#FFFFFF' : c.textSecondary}>
+      <Txt variant="caption" color={selected ? onTint : c.textSecondary}>
         {label}
       </Txt>
       {count !== undefined ? (
-        <Txt variant="small" color={selected ? 'rgba(255,255,255,0.8)' : c.textMuted}>
+        <Txt variant="small" color={selected ? onTint : c.textMuted}>
           {count}
         </Txt>
       ) : null}
@@ -439,7 +441,7 @@ export function SearchField({
 }) {
   const { c } = useTheme();
   return (
-    <View style={[styles.search, { backgroundColor: c.surfaceAlt }]}>
+    <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.border }]}>
       <Ionicons name="search" size={17} color={c.textMuted} />
       <TextInput
         value={value}
@@ -560,27 +562,27 @@ const styles = StyleSheet.create({
   iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   button: {
     minHeight: 52,
-    borderRadius: radius.lg,
+    borderRadius: 16,
     paddingHorizontal: space.xl,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
   },
-  buttonCompact: { minHeight: 38, borderRadius: radius.md, paddingHorizontal: space.md },
+  buttonCompact: { minHeight: 38, borderRadius: 12, paddingHorizontal: space.md },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
-  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg },
-  section: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  card: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.lg },
+  section: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: 13, minHeight: 52 },
-  rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  rowIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -595,8 +597,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     borderRadius: radius.md,
+    borderWidth: 1,
     paddingHorizontal: space.md,
-    height: 42,
+    height: 48,
   },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: 0 },
   empty: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 36, paddingVertical: 48 },

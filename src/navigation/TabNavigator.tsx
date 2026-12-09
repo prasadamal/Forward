@@ -28,10 +28,10 @@ export default function TabNavigator() {
         headerShown: false,
         tabBarActiveTintColor: c.accent,
         tabBarInactiveTintColor: c.textMuted,
-        tabBarStyle: { backgroundColor: c.tabBar, borderTopColor: c.border },
+        tabBarStyle: { backgroundColor: c.tabBar, borderTopColor: c.border, borderTopWidth: 1, elevation: 0, shadowOpacity: 0 },
         // flexShrink: 0 is the native default; without it react-native-web squeezes the
         // label and clips descenders ("Settings").
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', flexShrink: 0 },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700', flexShrink: 0, letterSpacing: 0.2 },
         tabBarIcon: ({ focused, color }) => {
           const [on, off] = ICONS[route.name];
           return <Ionicons name={focused ? on : off} size={22} color={color} />;

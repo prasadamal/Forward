@@ -21,6 +21,17 @@ import { groupByDate } from '../utils/dateUtils';
 import { Item } from '../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+function greeting(now = new Date()): string {
+  const h = now.getHours();
+  return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+function pairs<T>(list: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += 2) out.push(list.slice(i, i + 2));
+  return out;
+}
 type Filter = 'all' | Extract<ItemType, 'link' | 'image' | 'video' | 'note' | 'file'>;
 
 const FILTERS: { key: Filter; label: string }[] = [
@@ -81,24 +92,25 @@ export default function HomeScreen() {
     <View>
       <View style={styles.titleRow}>
         <View style={{ flex: 1 }}>
-          <Txt variant="largeTitle">Forward</Txt>
           <Txt variant="caption" color={c.textSecondary}>
-            {items.length} saved · encrypted on this phone
+            {greeting()} · {items.length} saved, encrypted here
+          </Txt>
+          <Txt variant="largeTitle" style={{ marginTop: 4 }}>
+            What are you looking for?
           </Txt>
         </View>
-        <IconButton name="search" label="Search" onPress={() => nav.navigate('Search')} />
         <IconButton name="lock-closed-outline" label="Lock now" onPress={() => void lock()} />
       </View>
 
       <Pressable
         onPress={() => nav.navigate('Search')}
-        style={[styles.searchStub, { backgroundColor: c.surfaceAlt }]}
+        style={[styles.searchStub, { backgroundColor: c.surface, borderColor: c.border }]}
         accessibilityRole="search"
         accessibilityLabel="Search everything"
       >
-        <Ionicons name="search" size={17} color={c.textMuted} />
+        <Ionicons name="search" size={18} color={c.textMuted} />
         <Txt variant="body" color={c.textMuted}>
-          Search places, topics, notes…
+          Try “cafés in Bangalore”
         </Txt>
       </Pressable>
 
@@ -131,28 +143,28 @@ export default function HomeScreen() {
       {topFolders.length ? (
         <>
           <View style={styles.sectionHead}>
-            <Txt variant="h3">Folders</Txt>
+            <Txt variant="h2">Folders</Txt>
             <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Folders' })} hitSlop={8} accessibilityRole="button">
               <Txt variant="caption" color={c.accent}>
                 See all
               </Txt>
             </Pressable>
           </View>
-          <FlatList
-            horizontal
-            data={topFolders}
-            keyExtractor={f => f.id}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: space.lg }}
-            renderItem={({ item: f }) => (
-              <FolderTile folder={f} count={counts.total.get(f.id) ?? 0} onPress={() => nav.navigate('Folder', { folderId: f.id })} />
-            )}
-          />
+          <View style={styles.grid}>
+            {pairs(topFolders.slice(0, 4)).map(row => (
+              <View key={row.map(f => f.id).join()} style={styles.gridRow}>
+                {row.map(f => (
+                  <FolderTile key={f.id} folder={f} count={counts.total.get(f.id) ?? 0} onPress={() => nav.navigate('Folder', { folderId: f.id })} />
+                ))}
+                {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+              </View>
+            ))}
+          </View>
         </>
       ) : null}
 
       <View style={styles.sectionHead}>
-        <Txt variant="h3">Recently forwarded</Txt>
+        <Txt variant="h2">Just saved</Txt>
       </View>
       <FlatList
         horizontal
@@ -228,10 +240,13 @@ const styles = StyleSheet.create({
     gap: space.sm,
     marginHorizontal: space.lg,
     marginTop: space.lg,
-    height: 42,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
+    height: 50,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: space.lg,
   },
+  grid: { paddingHorizontal: space.lg, gap: space.sm },
+  gridRow: { flexDirection: 'row', gap: space.sm },
   block: { paddingHorizontal: space.lg, marginTop: space.md },
   groupHead: { paddingHorizontal: space.lg, marginTop: space.md, marginBottom: space.sm },
   sectionHead: {
@@ -248,7 +263,7 @@ const styles = StyleSheet.create({
     bottom: space.xl,
     width: 60,
     height: 60,
-    borderRadius: 30,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,
