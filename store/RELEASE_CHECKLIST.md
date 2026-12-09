@@ -30,7 +30,10 @@ What is already done in the repository, and what only the owner can do. Work top
 8. **Listings.** Paste `LISTING.md`, upload real screenshots, complete the forms from
    `DATA_SAFETY.md`.
 9. **Production builds and submit.** `npx eas build --profile production --platform all`,
-   then `npx eas submit --profile production --platform android` (and `ios`).
+   then `npx eas submit --profile production --platform android` (and `ios`). Android uploads
+   go to **Closed testing** (`alpha`, as a draft): only Closed testing counts toward the
+   12-testers-for-14-days rule, Internal testing does not. Roll each draft out to testers in
+   Play Console.
 
 ## Device test (run on one Android phone and one iPhone)
 
