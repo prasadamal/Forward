@@ -37,7 +37,7 @@ export function TypeIcon({ item, size = 52 }: { item: Item; size?: number }) {
   // Links show their app's logo (Instagram, YouTube…) rather than a generic chain.
   const icon = item.sensitive && !isWalletType(item.type) ? 'lock-closed' : isLink ? SOURCE_ICON[item.source] ?? info.icon : info.icon;
   return (
-    <View style={[styles.thumb, { width: size, height: size, backgroundColor: color + '26' }]}>
+    <View style={[styles.thumb, { width: size, height: size, borderRadius: Math.round(size * 0.27), backgroundColor: color + '1F' }]}>
       <Ionicons name={icon as IconName} size={size * 0.46} color={color} />
     </View>
   );
@@ -50,7 +50,7 @@ export function Thumb({ item, size = 52 }: { item: Item; size?: number }) {
   if (!showImage || !uri) return <TypeIcon item={item} size={size} />;
   return (
     <View>
-      <Image source={{ uri }} style={[styles.thumb, { width: size, height: size }]} accessibilityIgnoresInvertColors />
+      <Image source={{ uri }} style={[styles.thumb, { width: size, height: size, borderRadius: Math.round(size * 0.27) }]} accessibilityIgnoresInvertColors />
       {item.type === 'video' ? (
         <View style={styles.playBadge}>
           <Ionicons name="play" size={12} color="#FFF" />
@@ -88,6 +88,15 @@ function subtitleFor(item: Item): string {
   }
 }
 
+/** One quiet line under the title: where it came from, its folder, and when. */
+function metaLine(item: Item, sub: string, folderLabel?: string): string {
+  const wallet = isWalletType(item.type);
+  const from = wallet ? sub : item.source !== 'manual' ? SOURCE_INFO[item.source]?.label : undefined;
+  const where = folderLabel || (!wallet && !from ? sub : undefined);
+  return [from, where, formatRelativeDate(item.createdAt)].filter(Boolean).join(' · ');
+}
+
+/** A slim 60 px row (December 2026 "simpler" look): small icon, one-line title, one-line details. */
 function ItemRowBase({
   item,
   folderLabel,
@@ -102,43 +111,35 @@ function ItemRowBase({
   selected?: boolean;
 }) {
   const { c } = useTheme();
-  const sub = subtitleFor(item);
+  const meta = metaLine(item, subtitleFor(item), folderLabel);
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={300}
       accessibilityRole="button"
-      accessibilityLabel={`${TYPE_INFO[item.type].label}: ${item.title}`}
+      accessibilityState={{ selected: !!selected }}
+      accessibilityLabel={`${TYPE_INFO[item.type].label}: ${item.title || 'Untitled'}. ${meta}`}
       style={({ pressed }) => [
         styles.row,
-        { backgroundColor: selected ? c.accentSoft : c.surface, borderColor: selected ? c.accent : c.border, opacity: pressed ? 0.85 : 1 },
+        {
+          backgroundColor: selected ? c.accentSoft : pressed ? c.surfaceAlt : 'transparent',
+          borderBottomColor: c.border,
+        },
       ]}
     >
-      <Thumb item={item} />
-      <View style={{ flex: 1, gap: 3 }}>
-        <Txt variant="bodyStrong" numberOfLines={2}>
+      <Thumb item={item} size={40} />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Txt variant="body" numberOfLines={1} style={{ fontWeight: '500' }}>
           {item.title || 'Untitled'}
         </Txt>
-        {sub ? (
-          <Txt variant="small" color={c.textSecondary} numberOfLines={1}>
-            {sub}
+        {meta ? (
+          <Txt variant="caption" color={c.textMuted} numberOfLines={1} style={{ fontWeight: '400' }}>
+            {meta}
           </Txt>
         ) : null}
-        <View style={styles.metaRow}>
-          <SourceBadge item={item} />
-          {folderLabel ? (
-            <Txt variant="small" color={c.textMuted} numberOfLines={1} style={{ flexShrink: 1 }}>
-              {folderLabel}
-            </Txt>
-          ) : null}
-          <View style={{ flex: 1 }} />
-          {item.pinned ? <Ionicons name="pin" size={12} color={c.warning} /> : null}
-          <Txt variant="small" color={c.textMuted} numberOfLines={1} style={{ flexShrink: 0 }}>
-            {formatRelativeDate(item.createdAt)}
-          </Txt>
-        </View>
       </View>
+      {item.pinned ? <Ionicons name="pin" size={15} color={c.accent} accessibilityLabel="Pinned" /> : null}
       {selected ? <Ionicons name="checkmark-circle" size={22} color={c.accent} /> : null}
     </Pressable>
   );
@@ -191,10 +192,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    padding: space.md,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: space.sm,
+    minHeight: 60,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   tile: { borderRadius: radius.sm },

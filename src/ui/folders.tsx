@@ -16,6 +16,7 @@ export function FolderBubble({ folder, size = 40 }: { folder: Pick<Folder, 'emoj
   );
 }
 
+/** A slim folder line (no card): small emoji bubble, name, count. */
 function FolderRowBase({
   folder,
   count,
@@ -30,7 +31,7 @@ function FolderRowBase({
   onLongPress?: () => void;
 }) {
   const { c } = useTheme();
-  const detail = [`${count} ${count === 1 ? 'item' : 'items'}`, subfolders ? `${subfolders} ${subfolders === 1 ? 'folder' : 'folders'}` : null]
+  const detail = [`${count} ${count === 1 ? 'save' : 'saves'}`, subfolders ? `${subfolders} ${subfolders === 1 ? 'folder' : 'folders'}` : null]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -39,16 +40,16 @@ function FolderRowBase({
       onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={`${folder.name}, ${detail}`}
-      style={({ pressed }) => [styles.folderRow, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.folderRow, { borderBottomColor: c.border, backgroundColor: pressed ? c.surfaceAlt : 'transparent' }]}
     >
-      <FolderBubble folder={folder} />
-      <View style={{ flex: 1 }}>
-        <Txt variant="bodyStrong" numberOfLines={1}>
+      <FolderBubble folder={folder} size={36} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt variant="body" numberOfLines={1} style={{ fontWeight: '500' }}>
           {folder.name}
         </Txt>
-        <Txt variant="small" color={c.textMuted} style={{ marginTop: 2 }}>
+        <Txt variant="caption" color={c.textMuted} numberOfLines={1} style={{ fontWeight: '400', marginTop: 1 }}>
           {detail}
-          {folder.keywords.length ? ' · auto-collects' : ''}
+          {folder.keywords.length ? ' · sorts itself' : ''}
         </Txt>
       </View>
       <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
@@ -57,6 +58,40 @@ function FolderRowBase({
 }
 
 export const FolderRow = memo(FolderRowBase);
+
+/** A small pill for a folder (Home's folder strip, sub-folders): emoji, name, count. */
+export function FolderChip({
+  folder,
+  count,
+  onPress,
+  onLongPress,
+}: {
+  folder: Folder;
+  count: number;
+  onPress: () => void;
+  onLongPress?: () => void;
+}) {
+  const { c } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${folder.name}, ${count} ${count === 1 ? 'save' : 'saves'}`}
+      style={({ pressed }) => [styles.chip, { borderColor: c.border, backgroundColor: pressed ? c.surfaceAlt : c.surface }]}
+    >
+      <View style={[styles.chipDot, { backgroundColor: folder.color + '2E' }]}>
+        <Text style={{ fontSize: 14 }}>{folder.emoji}</Text>
+      </View>
+      <Txt variant="caption" style={{ fontSize: 14 }} numberOfLines={1}>
+        {folder.name}
+      </Txt>
+      <Txt variant="caption" color={c.textMuted} style={{ fontSize: 14, fontWeight: '400' }}>
+        {count}
+      </Txt>
+    </Pressable>
+  );
+}
 
 /** A soft card tinted with the folder's own colour (the "Warm" look). Fills its grid cell. */
 export function FolderTile({ folder, count, onPress }: { folder: Folder; count: number; onPress: () => void }) {
@@ -328,11 +363,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    padding: space.md,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: space.sm,
+    minHeight: 60,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 40,
+    paddingLeft: 6,
+    paddingRight: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    maxWidth: 220,
+  },
+  chipDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   tile: {
     flex: 1,
     minHeight: 104,

@@ -18,12 +18,13 @@ interface PrefsStore extends Prefs {
   setTheme: (theme: ThemePreference) => Promise<void>;
 }
 
+/** Light is the default (white look, December 2026); dark and "match phone" stay in Settings. */
 function normalizeTheme(v: unknown): ThemePreference {
-  return v === 'light' || v === 'dark' || v === 'system' ? v : 'system';
+  return v === 'light' || v === 'dark' || v === 'system' ? v : 'light';
 }
 
 export const usePrefs = create<PrefsStore>((set, get) => ({
-  theme: 'system',
+  theme: 'light',
   loaded: false,
   load: async () => {
     try {

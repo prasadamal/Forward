@@ -11,7 +11,10 @@ export interface Palette {
   text: string;
   textSecondary: string;
   textMuted: string;
+  /** Coral for text, icons and links. */
   accent: string;
+  /** Coral for filled buttons (a touch brighter than the text colour, still 4.5:1 with white text). */
+  accentFill: string;
   accentSoft: string;
   onAccent: string;
   success: string;
@@ -41,6 +44,7 @@ const dark: Palette = {
   textSecondary: '#C9BDAE',
   textMuted: '#A89B8B',
   accent: '#FF8A5B',
+  accentFill: '#FF8A5B',
   accentSoft: 'rgba(255,138,91,0.16)',
   onAccent: '#2A0E02',
   success: '#4ADE80',
@@ -54,28 +58,34 @@ const dark: Palette = {
   keypad: '#2C2620',
 };
 
+/**
+ * "Bright" light look (December 2026, Amal's simpler mockup): white background,
+ * warm ink, coral #C2410C fills and #B93A12 text. Every text colour passes WCAG AA
+ * (4.5:1) on white.
+ */
 const light: Palette = {
-  bg: '#FAF6F0',
+  bg: '#FFFFFF',
   surface: '#FFFFFF',
-  surfaceAlt: '#F1EAE0',
+  surfaceAlt: '#F5F3F0',
   elevated: '#FFFFFF',
-  border: '#EAE1D5',
-  borderStrong: '#D9CDBE',
-  text: '#1E1B16',
+  border: '#ECE8E3',
+  borderStrong: '#DAD5CF',
+  text: '#1A1714',
   textSecondary: '#5F574C',
-  textMuted: '#6B6358',
+  textMuted: '#6B635A',
   accent: '#B93A12',
-  accentSoft: 'rgba(217,72,28,0.10)',
+  accentFill: '#C2410C',
+  accentSoft: '#FFF1EB',
   onAccent: '#FFFFFF',
-  success: '#2F7D4F',
-  successSoft: 'rgba(47,125,79,0.10)',
-  warning: '#A85A00',
-  warningSoft: 'rgba(168,90,0,0.10)',
+  success: '#2E7D4F',
+  successSoft: 'rgba(46,125,79,0.10)',
+  warning: '#A1450F',
+  warningSoft: 'rgba(161,69,15,0.10)',
   danger: '#B42318',
   dangerSoft: 'rgba(180,35,24,0.09)',
-  overlay: 'rgba(30,27,22,0.45)',
-  tabBar: '#FFFDF9',
-  keypad: '#F1EAE0',
+  overlay: 'rgba(26,23,20,0.45)',
+  tabBar: '#FFFFFF',
+  keypad: '#F5F3F0',
 };
 
 export const radius = { sm: 10, md: 14, lg: 20, xl: 26, pill: 999 } as const;
@@ -88,21 +98,21 @@ export const fonts = {
 } as const;
 
 export const type = {
-  largeTitle: { fontSize: 32, fontFamily: fonts.display, letterSpacing: -0.6 },
-  title: { fontSize: 25, fontFamily: fonts.display, letterSpacing: -0.4 },
-  h2: { fontSize: 20, fontFamily: fonts.heading, letterSpacing: -0.2 },
+  largeTitle: { fontSize: 27, fontFamily: fonts.display, letterSpacing: -0.5 },
+  title: { fontSize: 23, fontFamily: fonts.display, letterSpacing: -0.4 },
+  h2: { fontSize: 18, fontFamily: fonts.heading, letterSpacing: -0.2 },
   h3: { fontSize: 17, fontFamily: fonts.heading },
   body: { fontSize: 15, fontWeight: '400' as const, lineHeight: 21 },
   bodyStrong: { fontSize: 15, fontWeight: '600' as const },
   caption: { fontSize: 13, fontWeight: '500' as const },
   small: { fontSize: 12, fontWeight: '500' as const },
-  label: { fontSize: 11, fontWeight: '700' as const, letterSpacing: 0.8, textTransform: 'uppercase' as const },
+  label: { fontSize: 12, fontWeight: '600' as const, letterSpacing: 0.7, textTransform: 'uppercase' as const },
 };
 
 export function useTheme(): { c: Palette; dark: boolean } {
   const pref = usePrefs(s => s.theme);
   const system = useColorScheme();
-  const isDark = pref === 'dark' || (pref === 'system' && system !== 'light');
+  const isDark = pref === 'dark' || (pref === 'system' && system === 'dark');
   return { c: isDark ? dark : light, dark: isDark };
 }
 
