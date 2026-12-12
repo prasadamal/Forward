@@ -18,6 +18,9 @@ import { radius, space, useTheme } from '../theme';
 import { Button, Chip, Header, IconButton, Screen, Scroll, TextField, Txt } from '../ui/primitives';
 import { SourceBadge, Thumb } from '../ui/items';
 import { FolderPickerSheet } from '../ui/folders';
+import { RecognitionSheet } from '../ui/RecognitionSheet';
+import { canReadPictures, recognizePicture } from '../recognize/reader';
+import { Recognition } from '../recognize/rules';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'Forwarded'>;
@@ -152,6 +155,8 @@ export default function ForwardedScreen() {
   const [failed, setFailed] = useState<string | null>(null);
   const [pickFor, setPickFor] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [recognized, setRecognized] = useState<{ itemId: string; result: Recognition } | null>(null);
+  const getBlob = useVault(s => s.getBlob);
   const started = useRef(false);
 
   useEffect(() => {
@@ -164,6 +169,19 @@ export default function ForwardedScreen() {
           setOutcomes(o);
           if (o.some(x => x.status === 'saved')) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+          }
+          // One screenshot: read it on the phone and offer "Add to Bills" / "Save to Wallet" if it's one of those.
+          const pictures = o.filter(
+            (x): x is Extract<IngestOutcome, { status: 'saved' }> => x.status === 'saved' && x.type === 'image',
+          );
+          if (canReadPictures && pictures.length === 1 && o.length === 1) {
+            const itemId = pictures[0].itemId;
+            getBlob(itemId, 'original')
+              .then(blob => (blob ? recognizePicture(blob.data) : null))
+              .then(result => {
+                if (result) setRecognized({ itemId, result });
+              })
+              .catch(() => undefined);
           }
         })
         .catch(e => setFailed(e instanceof Error ? e.message : String(e)));
@@ -190,7 +208,7 @@ export default function ForwardedScreen() {
       return;
     }
     run();
-  }, [share, processShare, takeShare, nav]);
+  }, [share, processShare, takeShare, nav, getBlob]);
 
   const saved = (outcomes ?? []).filter((o): o is Extract<IngestOutcome, { status: 'saved' }> => o.status === 'saved');
   const single = saved.length === 1 ? saved[0] : null;
@@ -280,6 +298,10 @@ export default function ForwardedScreen() {
 
         <Button title="Done" onPress={() => void finish()} disabled={!!share && !outcomes && !failed} style={{ marginTop: space.md }} />
       </Scroll>
+
+      {recognized ? (
+        <RecognitionSheet imageItemId={recognized.itemId} result={recognized.result} onClose={() => setRecognized(null)} />
+      ) : null}
 
       {pickItem ? (
         <FolderPickerSheet
