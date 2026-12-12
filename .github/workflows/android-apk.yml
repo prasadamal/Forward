@@ -26,6 +26,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Type check and unit tests, side by side with the APK build (a failure here doesn't stop the APK).
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --ci
+
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 75
