@@ -142,7 +142,7 @@ export function IconButton({
       accessibilityLabel={label}
       style={({ pressed }) => [
         styles.iconButton,
-        { backgroundColor: filled ? c.accent : c.surfaceAlt, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
+        { backgroundColor: filled ? c.accentFill : c.surfaceAlt, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
       ]}
     >
       <Ionicons name={name} size={size} color={color ?? (filled ? c.onAccent : c.text)} />
@@ -171,7 +171,7 @@ export function Button({
 }) {
   const { c } = useTheme();
   const bg =
-    variant === 'primary' ? c.accent : variant === 'danger' ? c.dangerSoft : variant === 'secondary' ? c.surfaceAlt : 'transparent';
+    variant === 'primary' ? c.accentFill : variant === 'danger' ? c.dangerSoft : variant === 'secondary' ? c.surfaceAlt : 'transparent';
   const fg = variant === 'primary' ? c.onAccent : variant === 'danger' ? c.danger : variant === 'ghost' ? c.accent : c.text;
   return (
     <Pressable
@@ -445,7 +445,7 @@ export function SearchField({
 }) {
   const { c } = useTheme();
   return (
-    <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.border }]}>
+    <View style={[styles.search, { backgroundColor: c.surfaceAlt, borderColor: c.surfaceAlt }]}>
       <Ionicons name="search" size={17} color={c.textMuted} />
       <TextInput
         value={value}
@@ -563,17 +563,17 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', minHeight: 40 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   back: { flexDirection: 'row', alignItems: 'center', marginLeft: -6 },
-  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   button: {
     minHeight: 52,
-    borderRadius: 16,
+    borderRadius: radius.pill,
     paddingHorizontal: space.xl,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
   },
-  buttonCompact: { minHeight: 38, borderRadius: 12, paddingHorizontal: space.md },
+  buttonCompact: { minHeight: 40, borderRadius: radius.pill, paddingHorizontal: space.lg },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -583,10 +583,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
   },
-  card: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.lg },
-  section: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: 13, minHeight: 52 },
-  rowIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: 16, borderWidth: 1, padding: space.lg },
+  section: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: 14, paddingVertical: 11, minHeight: 50 },
+  rowIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -600,7 +600,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     paddingHorizontal: space.md,
     height: 48,

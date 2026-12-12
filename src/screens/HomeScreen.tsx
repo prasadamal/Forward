@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -7,42 +7,28 @@ import { RootStackParamList, INBOX } from '../navigation/types';
 import { useVault } from '../store/vault';
 import { folderLabelFor, sortItems, useFolderCounts, useFolderTree, useLibraryItems } from '../store/selectors';
 import { childrenOf } from '../folders/tree';
-import { ItemType } from '../types';
-import { radius, space, useTheme } from '../theme';
-import { Banner, Chip, EmptyState, IconButton, Screen, Txt } from '../ui/primitives';
+import { Bill, Item } from '../types';
+import { fonts, space, useTheme } from '../theme';
+import { Banner, EmptyState, IconName, Screen, Txt } from '../ui/primitives';
 import { ItemRow } from '../ui/items';
-import { FolderTile } from '../ui/folders';
+import { FolderChip } from '../ui/folders';
 import { AddSheet } from '../ui/AddSheet';
-import { RemindersSection } from '../ui/Reminder';
-import { BillsDueSection } from '../ui/bills';
-import { dueSoon } from '../bills/plan';
+import { dueLabel, dueSoon, formatMoney } from '../bills/plan';
 import { useBillDone } from '../bills/useBillDone';
-import { groupByDate } from '../utils/dateUtils';
-import { Item } from '../types';
+import { useToneColor } from '../ui/bills';
+import { formatReminder, reminderLists } from '../reminders/plan';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-function greeting(now = new Date()): string {
-  const h = now.getHours();
-  return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-}
+/** How many bills and reminders "Needs you" shows at most, so Home stays short. */
+const MAX_BILLS = 2;
+const MAX_REMINDERS = 2;
 
-function pairs<T>(list: T[]): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < list.length; i += 2) out.push(list.slice(i, i + 2));
-  return out;
-}
-type Filter = 'all' | Extract<ItemType, 'link' | 'image' | 'video' | 'note' | 'file'>;
-
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'link', label: 'Links' },
-  { key: 'image', label: 'Images' },
-  { key: 'video', label: 'Videos' },
-  { key: 'note', label: 'Notes' },
-  { key: 'file', label: 'Files' },
-];
-
+/**
+ * Home, December 2026 "simpler" look (Amal's approved mockup): search, a short
+ * "Needs you" list, folder chips and the latest saves as slim rows. Importing
+ * moved to the top of Settings.
+ */
 export default function HomeScreen() {
   const { c } = useTheme();
   const nav = useNavigation<Nav>();
@@ -50,17 +36,25 @@ export default function HomeScreen() {
   const tree = useFolderTree();
   const counts = useFolderCounts();
   const lock = useVault(s => s.lock);
-  const importTipDismissed = useVault(s => s.settings.importTipDismissed);
-  const updateSettings = useVault(s => s.updateSettings);
   const notice = useVault(s => s.notice);
   const dismissNotice = useVault(s => s.dismissNotice);
-  const [filter, setFilter] = useState<Filter>('all');
-  const [addOpen, setAddOpen] = useState(false);
+  const allItems = useVault(s => s.items);
   const bills = useVault(s => s.bills);
-  const billsDue = useMemo(() => dueSoon(bills, Date.now()), [bills]);
   const billDone = useBillDone();
+  const toneColor = useToneColor();
+  const [addOpen, setAddOpen] = React.useState(false);
+
+  // Re-check every minute so a reminder or bill moves into "Needs you" while Home is open.
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const inboxCount = useMemo(() => items.filter(i => i.folderIds.length === 0).length, [items]);
+  const billsDue = useMemo(() => dueSoon(bills, now), [bills, now]);
+  const reminders = useMemo(() => reminderLists(allItems, now), [allItems, now]);
+  const reminderRows = reminders.due.length ? reminders.due.slice(0, MAX_REMINDERS) : reminders.upcoming.slice(0, 1);
   const topFolders = useMemo(
     () =>
       [...childrenOf(tree, null)]
@@ -68,47 +62,36 @@ export default function HomeScreen() {
         .slice(0, 12),
     [tree, counts],
   );
-  const visible = useMemo(() => sortItems(filter === 'all' ? items : items.filter(i => i.type === filter)), [items, filter]);
-  // Pinned first, then grouped by day: Today, Yesterday, This week…
-  const rows = useMemo(() => {
-    const pinned = visible.filter(i => i.pinned);
-    const rest = visible.filter(i => !i.pinned);
-    const out: ({ kind: 'head'; key: string; label: string } | { kind: 'item'; key: string; item: Item })[] = [];
-    if (pinned.length) {
-      out.push({ kind: 'head', key: 'h-pinned', label: 'Pinned' });
-      pinned.forEach(item => out.push({ kind: 'item', key: item.id, item }));
-    }
-    for (const g of groupByDate(rest, i => i.createdAt)) {
-      out.push({ kind: 'head', key: `h-${g.label}`, label: g.label });
-      g.items.forEach(item => out.push({ kind: 'item', key: item.id, item }));
-    }
-    return out;
-  }, [visible]);
-  const typeCounts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const i of items) m.set(i.type, (m.get(i.type) ?? 0) + 1);
-    return m;
-  }, [items]);
+  const recent = useMemo(() => sortItems(items), [items]);
+  const needsYou = inboxCount > 0 || billsDue.length > 0 || reminderRows.length > 0;
 
   const header = (
-    <View>
-      <View style={styles.titleRow}>
-        <View style={{ flex: 1 }}>
-          <Txt variant="caption" color={c.textSecondary}>
-            {greeting()} · {items.length} saved, encrypted here
-          </Txt>
-          <Txt variant="largeTitle" style={{ marginTop: 4 }}>
-            What are you looking for?
+    <View style={styles.top}>
+      <View style={styles.brandRow}>
+        <View style={styles.brand}>
+          <Ionicons name="paper-plane-outline" size={22} color={c.accentFill} />
+          <Txt variant="h2" style={{ fontFamily: fonts.display, fontSize: 20 }}>
+            Forward
           </Txt>
         </View>
-        <IconButton name="lock-closed-outline" label="Lock now" onPress={() => void lock()} />
+        <Pressable
+          onPress={() => void lock()}
+          accessibilityRole="button"
+          accessibilityLabel="Lock now"
+          hitSlop={4}
+          style={({ pressed }) => [styles.round, { borderColor: c.border, backgroundColor: pressed ? c.surfaceAlt : c.surface }]}
+        >
+          <Ionicons name="lock-closed-outline" size={18} color={c.text} />
+        </Pressable>
       </View>
+
+      <Txt variant="largeTitle">What are you looking for?</Txt>
 
       <Pressable
         onPress={() => nav.navigate('Search')}
-        style={[styles.searchStub, { backgroundColor: c.surface, borderColor: c.border }]}
+        style={[styles.search, { backgroundColor: c.surfaceAlt }]}
         accessibilityRole="search"
-        accessibilityLabel="Search everything"
+        accessibilityLabel="Search your saves"
       >
         <Ionicons name="search" size={18} color={c.textMuted} />
         <Txt variant="body" color={c.textMuted}>
@@ -116,175 +99,260 @@ export default function HomeScreen() {
         </Txt>
       </Pressable>
 
-      {notice ? (
-        <View style={styles.block}>
-          <Banner tone="success" icon="shield-checkmark" title="Upgraded to an encrypted vault" body={notice} onClose={dismissNotice} />
+      {notice ? <Banner tone="success" icon="shield-checkmark" title="Upgraded to an encrypted vault" body={notice} onClose={dismissNotice} /> : null}
+
+      {needsYou ? (
+        <View style={{ gap: space.sm }}>
+          <Txt variant="label" color={c.textMuted}>
+            Needs you
+          </Txt>
+          <View style={[styles.box, { borderColor: c.border }]}>
+            {inboxCount > 0 ? (
+              <NeedRow
+                icon="file-tray-outline"
+                tint={c.accentSoft}
+                ink={c.accentFill}
+                title={`${inboxCount} ${inboxCount === 1 ? 'save needs' : 'saves need'} a folder`}
+                action="Sort"
+                onPress={() => nav.navigate('Folder', { folderId: INBOX })}
+              />
+            ) : null}
+            {billsDue.slice(0, MAX_BILLS).map(b => (
+              <BillNeed
+                key={b.id}
+                bill={b}
+                now={now}
+                toneColor={toneColor}
+                onOpen={() => nav.navigate('BillEdit', { billId: b.id })}
+                onDone={() => billDone(b)}
+              />
+            ))}
+            {billsDue.length > MAX_BILLS ? (
+              <NeedRow
+                icon="calendar-outline"
+                tint={c.surfaceAlt}
+                ink={c.textSecondary}
+                title={`${billsDue.length - MAX_BILLS} more ${billsDue.length - MAX_BILLS === 1 ? 'bill' : 'bills'} due soon`}
+                action="See all"
+                onPress={() => nav.navigate('Tabs', { screen: 'Bills' })}
+              />
+            ) : null}
+            {reminderRows.map(item => {
+              const due = reminders.due.includes(item);
+              return (
+                <NeedRow
+                  key={item.id}
+                  icon={due ? 'alarm' : 'alarm-outline'}
+                  tint={due ? c.accentSoft : c.surfaceAlt}
+                  ink={due ? c.accentFill : c.textSecondary}
+                  title={item.title || 'Untitled'}
+                  detail={`${due ? 'Reminder due · ' : 'Reminder · '}${formatReminder(item.meta.reminder!.at, new Date(now))}`}
+                  detailColor={due ? c.accent : c.textSecondary}
+                  onPress={() => nav.navigate('Item', { itemId: item.id })}
+                />
+              );
+            })}
+          </View>
         </View>
       ) : null}
-
-      {items.length < 15 && !importTipDismissed ? (
-        <View style={styles.block}>
-          <Banner
-            tone="success"
-            icon="download-outline"
-            title="Bring in what you’ve already saved"
-            body="Instagram saves, YouTube Watch later, Maps places, Keep notes, bookmarks and passwords."
-            onPress={() => nav.navigate('Import')}
-            onClose={() => void updateSettings({ importTipDismissed: true })}
-          />
-        </View>
-      ) : null}
-
-      {inboxCount > 0 ? (
-        <View style={styles.block}>
-          <Banner
-            icon="file-tray-full-outline"
-            title={`${inboxCount} ${inboxCount === 1 ? 'item needs' : 'items need'} a folder`}
-            body="Forward couldn’t tell where these belong. Tap to sort them."
-            onPress={() => nav.navigate('Folder', { folderId: INBOX })}
-          />
-        </View>
-      ) : null}
-
-      <BillsDueSection
-        bills={billsDue}
-        onOpen={id => nav.navigate('BillEdit', { billId: id })}
-        onDone={billDone}
-        onSeeAll={() => nav.navigate('Tabs', { screen: 'Bills' })}
-      />
-
-      <RemindersSection onOpen={id => nav.navigate('Item', { itemId: id })} />
 
       {topFolders.length ? (
-        <>
+        <View style={{ gap: 10 }}>
           <View style={styles.sectionHead}>
             <Txt variant="h2">Folders</Txt>
-            <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Folders' })} hitSlop={8} accessibilityRole="button">
-              <Txt variant="caption" color={c.accent}>
+            <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Folders' })} hitSlop={10} accessibilityRole="button">
+              <Txt variant="bodyStrong" color={c.accent} style={{ fontSize: 14 }}>
                 See all
               </Txt>
             </Pressable>
           </View>
-          <View style={styles.grid}>
-            {pairs(topFolders.slice(0, 4)).map(row => (
-              <View key={row.map(f => f.id).join()} style={styles.gridRow}>
-                {row.map(f => (
-                  <FolderTile key={f.id} folder={f} count={counts.total.get(f.id) ?? 0} onPress={() => nav.navigate('Folder', { folderId: f.id })} />
-                ))}
-                {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
-              </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginHorizontal: -space.xl }}
+            contentContainerStyle={{ paddingHorizontal: space.xl, gap: space.sm }}
+          >
+            {topFolders.map(f => (
+              <FolderChip
+                key={f.id}
+                folder={f}
+                count={counts.total.get(f.id) ?? 0}
+                onPress={() => nav.navigate('Folder', { folderId: f.id })}
+                onLongPress={() => nav.navigate('FolderEdit', { folderId: f.id })}
+              />
             ))}
-          </View>
-        </>
+          </ScrollView>
+        </View>
       ) : null}
 
-      <View style={styles.sectionHead}>
-        <Txt variant="h2">Just saved</Txt>
-      </View>
-      <FlatList
-        horizontal
-        data={FILTERS.filter(f => f.key === 'all' || typeCounts.get(f.key))}
-        keyExtractor={f => f.key}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm, paddingBottom: space.md }}
-        renderItem={({ item: f }) => (
-          <Chip
-            label={f.label}
-            selected={filter === f.key}
-            count={f.key === 'all' ? undefined : typeCounts.get(f.key)}
-            onPress={() => setFilter(f.key)}
-          />
-        )}
-      />
+      {recent.length ? <Txt variant="h2">Just saved</Txt> : null}
     </View>
   );
 
   return (
     <Screen>
       <FlatList
-        data={rows}
-        keyExtractor={r => r.key}
+        data={recent}
+        keyExtractor={i => i.id}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingBottom: 120 }}
-        renderItem={({ item: row }) =>
-          row.kind === 'head' ? (
-            <Txt variant="label" color={c.textMuted} style={styles.groupHead}>
-              {row.label}
-            </Txt>
-          ) : (
-            <View style={{ paddingHorizontal: space.lg }}>
-              <ItemRow
-                item={row.item}
-                folderLabel={folderLabelFor(tree, row.item)}
-                onPress={() => nav.navigate('Item', { itemId: row.item.id })}
-              />
-            </View>
-          )
-        }
+        renderItem={({ item }: { item: Item }) => (
+          <View style={{ paddingHorizontal: space.xl }}>
+            <ItemRow item={item} folderLabel={folderLabelFor(tree, item)} onPress={() => nav.navigate('Item', { itemId: item.id })} />
+          </View>
+        )}
         ListEmptyComponent={
           <EmptyState
             emoji="📮"
-            title={items.length ? 'Nothing here' : 'Nothing forwarded yet'}
-            body={
-              items.length
-                ? 'Try another filter.'
-                : 'In YouTube, Instagram, X, WhatsApp or Photos, tap Share and choose Forward. It’ll be saved and sorted here.'
-            }
-            action={items.length ? undefined : { label: 'Add something', icon: 'add', onPress: () => setAddOpen(true) }}
+            title="Nothing forwarded yet"
+            body="In YouTube, Instagram, X, WhatsApp or Photos, tap Share and choose Forward. It’ll be saved and sorted here."
+            action={{ label: 'Add something', icon: 'add', onPress: () => setAddOpen(true) }}
           />
         }
       />
       <Pressable
         onPress={() => setAddOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel="Add"
-        style={({ pressed }) => [styles.fab, { backgroundColor: c.accent, opacity: pressed ? 0.85 : 1 }]}
+        accessibilityLabel="Add something"
+        style={({ pressed }) => [styles.fab, { backgroundColor: c.accentFill, opacity: pressed ? 0.85 : 1 }]}
       >
-        <Ionicons name="add" size={30} color={c.onAccent} />
+        <Ionicons name="add" size={28} color={c.onAccent} />
       </Pressable>
       <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} />
     </Screen>
   );
 }
 
+function NeedRow({
+  icon,
+  tint,
+  ink,
+  title,
+  detail,
+  detailColor,
+  action,
+  onPress,
+}: {
+  icon: IconName;
+  tint: string;
+  ink: string;
+  title: string;
+  detail?: string;
+  detailColor?: string;
+  action?: string;
+  onPress: () => void;
+}) {
+  const { c } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.need, { borderBottomColor: c.border, backgroundColor: pressed ? c.surfaceAlt : 'transparent' }]}
+    >
+      <View style={[styles.needIcon, { backgroundColor: tint }]}>
+        <Ionicons name={icon} size={16} color={ink} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt variant="body" numberOfLines={1} style={{ fontWeight: '500' }}>
+          {title}
+        </Txt>
+        {detail ? (
+          <Txt variant="caption" color={detailColor ?? c.textSecondary} numberOfLines={1} style={{ fontWeight: '400' }}>
+            {detail}
+          </Txt>
+        ) : null}
+      </View>
+      {action ? (
+        <Txt variant="bodyStrong" color={c.accent} style={{ fontSize: 14 }}>
+          {action}
+        </Txt>
+      ) : (
+        <Ionicons name="chevron-forward" size={16} color={c.textMuted} />
+      )}
+    </Pressable>
+  );
+}
+
+function BillNeed({
+  bill,
+  now,
+  toneColor,
+  onOpen,
+  onDone,
+}: {
+  bill: Bill;
+  now: number;
+  toneColor: ReturnType<typeof useToneColor>;
+  onOpen: () => void;
+  onDone: () => void;
+}) {
+  const { c } = useTheme();
+  const due = dueLabel(bill, now);
+  const title = bill.amount ? `${bill.name} · ${formatMoney(bill.amount, bill.currency)}` : bill.name;
+  return (
+    <View style={[styles.need, { borderBottomColor: c.border }]}>
+      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${title}, ${due.text}`} style={styles.needMain}>
+        <View style={[styles.needIcon, { backgroundColor: c.surfaceAlt }]}>
+          <Txt variant="body" style={{ fontSize: 15 }}>
+            {bill.emoji}
+          </Txt>
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt variant="body" numberOfLines={1} style={{ fontWeight: '500' }}>
+            {title}
+          </Txt>
+          <Txt variant="caption" color={toneColor(due.tone)} numberOfLines={1} style={{ fontWeight: '400' }}>
+            {due.text}
+          </Txt>
+        </View>
+      </Pressable>
+      <Pressable
+        onPress={onDone}
+        accessibilityRole="button"
+        accessibilityLabel={bill.kind === 'trial' ? `Update ${bill.name} free trial` : `Mark ${bill.name} as paid`}
+        hitSlop={4}
+        style={({ pressed }) => [styles.done, { borderColor: c.success, backgroundColor: pressed ? c.successSoft : c.surface }]}
+      >
+        <Ionicons name="checkmark" size={18} color={c.success} />
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md },
-  searchStub: {
+  top: { paddingHorizontal: space.xl, paddingTop: space.lg, gap: 18 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  round: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, paddingHorizontal: space.lg, borderRadius: 24 },
+  box: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  need: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
-    marginHorizontal: space.lg,
-    marginTop: space.lg,
-    height: 50,
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: space.lg,
+    gap: space.md,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: -StyleSheet.hairlineWidth,
   },
-  grid: { paddingHorizontal: space.lg, gap: space.sm },
-  gridRow: { flexDirection: 'row', gap: space.sm },
-  block: { paddingHorizontal: space.lg, marginTop: space.md },
-  groupHead: { paddingHorizontal: space.lg, marginTop: space.md, marginBottom: space.sm },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
-    marginTop: space.xl,
-    marginBottom: space.md,
-  },
+  needMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  needIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  done: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   fab: {
     position: 'absolute',
     right: space.xl,
     bottom: space.xl,
-    width: 60,
-    height: 60,
-    borderRadius: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    shadowColor: '#C2410C',
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
   },
 });

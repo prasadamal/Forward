@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ActionSheetIOS, Alert, FlatList, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { ActionSheetIOS, Alert, FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,7 +11,7 @@ import { isWalletType, Item, ItemType } from '../types';
 import { radius, space, useTheme } from '../theme';
 import { Button, Chip, EmptyState, Header, IconButton, Screen, Txt } from '../ui/primitives';
 import { ItemRow } from '../ui/items';
-import { Breadcrumbs, FolderBubble, FolderPickerSheet, FolderRow } from '../ui/folders';
+import { Breadcrumbs, FolderBubble, FolderChip, FolderPickerSheet } from '../ui/folders';
 import { AddSheet } from '../ui/AddSheet';
 import { toast } from '../ui/Toast';
 import { folderListText } from '../share/folderList';
@@ -234,7 +234,7 @@ export default function FolderScreen() {
               />
             ) : null}
             <View style={styles.titleRow}>
-              {folder ? <FolderBubble folder={folder} size={48} /> : null}
+              {folder ? <FolderBubble folder={folder} size={40} /> : null}
               <View style={{ flex: 1 }}>
                 <Txt variant="title" numberOfLines={2}>
                   {title}
@@ -254,18 +254,21 @@ export default function FolderScreen() {
             ) : null}
 
             {subfolders.length ? (
-              <View style={{ paddingHorizontal: space.lg, marginTop: space.md }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm, paddingTop: space.md }}
+              >
                 {subfolders.map(f => (
-                  <FolderRow
+                  <FolderChip
                     key={f.id}
                     folder={f}
                     count={counts.total.get(f.id) ?? 0}
-                    subfolders={childrenOf(tree, f.id).length}
                     onPress={() => nav.push('Folder', { folderId: f.id })}
                     onLongPress={() => nav.navigate('FolderEdit', { folderId: f.id })}
                   />
                 ))}
-              </View>
+              </ScrollView>
             ) : null}
 
             {items.length ? (

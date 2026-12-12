@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,7 +12,7 @@ import { biometricLabel, BiometricSupport, capitalize, getBiometricSupport } fro
 import { applyScreenCapturePolicy } from '../security/privacy';
 import { formatBytes } from '../utils/encoding';
 import { ThemePreference } from '../types';
-import { space, useTheme } from '../theme';
+import { alpha, space, useTheme } from '../theme';
 import { Header, ListRow, Screen, Scroll, Section, Txt } from '../ui/primitives';
 import { ChoiceSheet } from '../ui/ChoiceSheet';
 import { toast } from '../ui/Toast';
@@ -35,9 +36,9 @@ const CLIPBOARD = [
   { value: 0, label: 'Never' },
 ];
 const THEMES: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'Match phone' },
-  { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'Match phone' },
 ];
 
 export default function SettingsScreen() {
@@ -115,6 +116,29 @@ export default function SettingsScreen() {
       <Scroll contentStyle={{ paddingHorizontal: 0 }}>
         <Header title="Settings" large />
         <View style={{ paddingHorizontal: space.lg }}>
+          <Pressable
+            onPress={() => nav.navigate('Import')}
+            accessibilityRole="button"
+            accessibilityLabel="Bring in what you’ve saved: Instagram, YouTube, Maps, Keep, bookmarks and passwords"
+            style={({ pressed }) => [
+              styles.importCard,
+              { backgroundColor: c.accentSoft, borderColor: alpha(c.accentFill, 0.22), opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <View style={[styles.importIcon, { backgroundColor: c.surface }]}>
+              <Ionicons name="download-outline" size={20} color={c.accentFill} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt variant="bodyStrong" style={{ fontSize: 16 }}>
+                Bring in what you’ve saved
+              </Txt>
+              <Txt variant="caption" color={c.textSecondary} style={{ fontWeight: '400', lineHeight: 18 }}>
+                Instagram, YouTube, Maps, Keep, bookmarks and passwords
+              </Txt>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={c.accent} />
+          </Pressable>
+
           <Section title="Security">
             {support?.available ? (
               <ListRow
@@ -222,14 +246,7 @@ export default function SettingsScreen() {
             />
           </Section>
 
-          <Section title="Bring in and back up" footer="Imports are read on this phone. Backups are a single encrypted file you keep wherever you like; use one to move to a new phone.">
-            <ListRow
-              title="Import from other apps"
-              subtitle="Instagram, YouTube, Maps, Keep, bookmarks, WhatsApp, passwords…"
-              icon="download-outline"
-              chevron
-              onPress={() => nav.navigate('Import')}
-            />
+          <Section title="Back up" footer="Imports are read on this phone. Backups are a single encrypted file you keep wherever you like; use one to move to a new phone.">
             <ListRow title="Back up or restore" icon="cloud-download-outline" chevron last onPress={() => nav.navigate('Backup')} />
           </Section>
 
@@ -305,3 +322,16 @@ export default function SettingsScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  importCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: space.lg,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: space.xl,
+  },
+  importIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+});

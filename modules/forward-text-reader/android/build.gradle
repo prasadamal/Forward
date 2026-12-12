@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.forwardtextreader'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.forwardtextreader"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // The "bundled" ML Kit models ship inside the app, so reading works offline and
+  // nothing is downloaded from Google Play services or sent anywhere.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+  implementation 'com.google.mlkit:barcode-scanning:17.3.0'
+}
