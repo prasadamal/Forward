@@ -46,6 +46,36 @@ describe('backup merge', () => {
     await db.close();
   });
 
+  it('restores money, part payments and birthdays (schema v4)', async () => {
+    const { db } = await freshRepo();
+    await db.exec("ATTACH DATABASE ':memory:' AS bk");
+    const all = (await db.all<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL")).map(r =>
+      r.sql.replace(/CREATE TABLE (IF NOT EXISTS )?(\w+)/, 'CREATE TABLE bk.$2'),
+    );
+    for (const sql of all) await db.exec(sql);
+    await db.exec(`
+      INSERT INTO bk.bills (id, kind, name, emoji, amount, currency, cycle, due_at, anchor_day, remind_days, autopay, note, ended,
+        created_at, updated_at, interval_days, min_due, pay_method)
+        VALUES ('b1', 'card', 'HDFC', '💳', 14000, 'INR', 'days', 100, 5, 3, 0, '', 0, 1, 1, 84, 700, 'upi');
+      INSERT INTO bk.money_entries (id, kind, amount, currency, category, method, bill_id, bill_due_at, note, at, source, created_at, updated_at)
+        VALUES ('m1', 'cardpay', 4000, 'INR', 'card-bill', 'upi', 'b1', 100, '', 50, 'part', 1, 1);
+      INSERT INTO bk.occasions (id, kind, name, month, day, remind_days, note, created_at, updated_at)
+        VALUES ('o1', 'birthday', 'Amma', 11, 14, 1, '', 1, 1);
+    `);
+    await mergeFromAttached(db, 'bk', 9);
+    expect(await db.get('SELECT interval_days, min_due, pay_method FROM main.bills WHERE id = ?', ['b1'])).toEqual({
+      interval_days: 84,
+      min_due: 700,
+      pay_method: 'upi',
+    });
+    expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM main.money_entries'))?.n).toBe(1);
+    expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM main.occasions'))?.n).toBe(1);
+    // A second restore changes nothing.
+    await mergeFromAttached(db, 'bk', 9);
+    expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM main.money_entries'))?.n).toBe(1);
+    await db.close();
+  });
+
   it('merges an attached vault, matching folders by name and place', async () => {
     const { db, repo } = await freshRepo();
     // Existing vault: Bangalore › Food, with one item.
