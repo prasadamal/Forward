@@ -68,6 +68,17 @@ export function AddSheet({ visible, onClose, folderId }: { visible: boolean; onC
     },
   ];
 
+  const go = (run: () => void) => () => {
+    onClose();
+    run();
+  };
+  const moneyAndDates: Option[] = [
+    { key: 'spent', label: 'Spent', icon: 'remove-circle', color: '#C2410C', run: go(() => nav.navigate('MoneyEdit', { kind: 'expense' })) },
+    { key: 'income', label: 'Came in', icon: 'add-circle', color: '#2E7D4F', run: go(() => nav.navigate('MoneyEdit', { kind: 'income' })) },
+    { key: 'ticket', label: 'Ticket', icon: 'ticket', color: '#7C3AED', run: go(() => nav.navigate('PassEdit', { mode: 'ticket' })) },
+    { key: 'birthday', label: 'Birthday', icon: 'gift', color: '#D6336C', run: go(() => nav.navigate('Occasions')) },
+  ];
+
   const Grid = ({ options }: { options: Option[] }) => (
     <View style={styles.grid}>
       {options.map(o => (
@@ -100,6 +111,10 @@ export function AddSheet({ visible, onClose, folderId }: { visible: boolean; onC
           Wallet & folders
         </Txt>
         <Grid options={wallet} />
+        <Txt variant="label" color={c.textMuted} style={styles.label}>
+          Money & dates
+        </Txt>
+        <Grid options={moneyAndDates} />
       </View>
     </Sheet>
   );

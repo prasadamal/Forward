@@ -35,6 +35,8 @@ describe('schema', () => {
       'folders',
       'item_folders',
       'items',
+      'money_entries',
+      'occasions',
       'settings',
       'vault_meta',
     ]);
@@ -355,5 +357,87 @@ describe('big files in pieces', () => {
     await repo.putBlobParts(item.id, 'original', { mime: 'video/mp4' }, parts([1], [2]));
     await repo.deleteItems([item.id]);
     expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM blob_parts'))?.n).toBe(0);
+  });
+});
+
+describe('money', () => {
+  const bill = {
+    kind: 'card' as const,
+    name: 'HDFC card',
+    emoji: '💳',
+    amount: 14000,
+    minDue: 700,
+    currency: 'INR',
+    cycle: 'monthly' as const,
+    dueAt: 100,
+    anchorDay: 5,
+    remindDays: 3,
+    autopay: false,
+    note: '',
+  };
+  const entry = {
+    kind: 'expense' as const,
+    amount: 499,
+    currency: 'INR',
+    category: 'food',
+    method: 'upi' as const,
+    note: 'Swiggy',
+    at: 50,
+    source: 'manual' as const,
+  };
+
+  it('keeps new bill fields', async () => {
+    const b = await repo.createBill({ ...bill, cycle: 'days', intervalDays: 84, payMethod: 'upi' });
+    expect(b).toMatchObject({ minDue: 700, intervalDays: 84, payMethod: 'upi' });
+    await repo.updateBill(b.id, { minDue: 900, intervalDays: 28 });
+    expect(await repo.getBill(b.id)).toMatchObject({ minDue: 900, intervalDays: 28 });
+  });
+
+  it('adds, updates and deletes entries', async () => {
+    const [id] = await repo.addMoney([entry, { ...entry, amount: -120, at: 60 }]);
+    let list = await repo.listMoney();
+    expect(list.map(e => e.amount)).toEqual([120, 499]);
+    await repo.updateMoney(id, { amount: 520, person: '  ' });
+    list = await repo.listMoney();
+    expect(list.find(e => e.id === id)).toMatchObject({ amount: 520, person: undefined });
+    await repo.deleteMoney([id]);
+    expect((await repo.listMoney()).length).toBe(1);
+  });
+
+  it('a part payment stays on the bill; the closing one moves it and undo brings it back', async () => {
+    const b = await repo.createBill(bill);
+    await repo.payBill({ ...entry, kind: 'cardpay', amount: 4000, billId: b.id, billDueAt: 100, at: 70, source: 'part' }, null);
+    expect((await repo.getBill(b.id))?.dueAt).toBe(100);
+    await repo.payBill(
+      { ...entry, kind: 'cardpay', amount: 10000, billId: b.id, billDueAt: 100, at: 80, source: 'bill' },
+      { dueAt: 100, amount: 14000, nextDueAt: 200 },
+    );
+    expect(await repo.getBill(b.id)).toMatchObject({ dueAt: 200, lastPaidAt: 80 });
+    expect((await repo.listMoney()).length).toBe(2);
+    await repo.undoLastPayment(b.id);
+    expect((await repo.getBill(b.id))?.dueAt).toBe(100);
+    // The part payment stays; the closing payment is gone.
+    expect((await repo.listMoney()).map(e => e.amount)).toEqual([4000]);
+  });
+
+  it('deleting a bill keeps its money as plain spending', async () => {
+    const b = await repo.createBill({ ...bill, kind: 'bill' });
+    await repo.payBill({ ...entry, billId: b.id, billDueAt: 100 }, { dueAt: 100, amount: 499, nextDueAt: 200 });
+    await repo.deleteBill(b.id);
+    const [e] = await repo.listMoney();
+    expect(e).toMatchObject({ amount: 499, billId: undefined });
+  });
+});
+
+describe('occasions', () => {
+  it('adds, skips twins, updates and deletes', async () => {
+    const o = { kind: 'birthday' as const, name: 'Amma', month: 7, day: 15, remindDays: 1, note: '' };
+    expect(await repo.addOccasions([o, { ...o, name: 'amma ' }, { ...o, name: 'Rahul', year: 1994 }])).toBe(2);
+    const list = await repo.listOccasions();
+    expect(list.map(x => x.name)).toEqual(['Amma', 'Rahul']);
+    await repo.updateOccasion(list[1].id, { day: 21, month: 2 });
+    expect((await repo.listOccasions())[0]).toMatchObject({ name: 'Rahul', month: 2, day: 21, year: 1994 });
+    await repo.deleteOccasion(list[0].id);
+    expect((await repo.listOccasions()).length).toBe(1);
   });
 });

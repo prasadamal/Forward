@@ -41,6 +41,11 @@ export function useBillDone(): (bill: Bill) => void {
         ]);
         return;
       }
+      // A credit card bill is often paid in parts (or the minimum): ask how much.
+      if (bill.kind === 'card' && bill.amount) {
+        nav.navigate('BillPay', { billId: bill.id });
+        return;
+      }
       void (async () => {
         const now = Date.now();
         // Paying well ahead is fine, but confirm so a stray tap doesn't skip a month.

@@ -37,21 +37,38 @@ function addMonths(ms: number, n: number, anchorDay: number): number {
   return noonOf(y, m, Math.min(anchorDay, lastDayOfMonth(y, m)));
 }
 
+/** Prepaid mobile plans: 28 days is the usual "month". */
+export const DEFAULT_INTERVAL_DAYS = 28;
+
 /** The due date after `dueAt`, or null when the bill doesn't repeat. */
-export function nextDueDate(dueAt: number, cycle: BillCycle, anchorDay: number): number | null {
+export function nextDueDate(dueAt: number, cycle: BillCycle, anchorDay: number, intervalDays?: number): number | null {
   const d = new Date(dueAt);
+  const plusDays = (n: number) => noonOf(d.getFullYear(), d.getMonth(), d.getDate() + n);
   switch (cycle) {
     case 'once':
       return null;
     case 'weekly':
-      return noonOf(d.getFullYear(), d.getMonth(), d.getDate() + 7);
+      return plusDays(7);
+    case 'biweekly':
+      return plusDays(14);
+    case 'days':
+      return plusDays(Math.max(1, Math.round(intervalDays || DEFAULT_INTERVAL_DAYS)));
     case 'monthly':
       return addMonths(dueAt, 1, anchorDay);
+    case 'bimonthly':
+      return addMonths(dueAt, 2, anchorDay);
     case 'quarterly':
       return addMonths(dueAt, 3, anchorDay);
+    case 'halfyearly':
+      return addMonths(dueAt, 6, anchorDay);
     case 'yearly':
       return addMonths(dueAt, 12, anchorDay);
   }
+}
+
+/** The bill's own next due date after its current one. */
+export function billNextDue(bill: Pick<Bill, 'dueAt' | 'cycle' | 'anchorDay' | 'intervalDays'>): number | null {
+  return nextDueDate(bill.dueAt, bill.cycle, bill.anchorDay, bill.intervalDays);
 }
 
 /** The next time a monthly bill on `day` falls due: this month if not past, else next month. */
@@ -73,7 +90,7 @@ export function autopayCatchUp(bill: Bill, now: number): { paidDueDates: number[
   let due: number | null = bill.dueAt;
   while (due !== null && daysUntil(due, now) <= 0 && paidDueDates.length < 60) {
     paidDueDates.push(due);
-    due = nextDueDate(due, bill.cycle, bill.anchorDay);
+    due = nextDueDate(due, bill.cycle, bill.anchorDay, bill.intervalDays);
   }
   return paidDueDates.length ? { paidDueDates, nextDueAt: due } : null;
 }
@@ -120,11 +137,22 @@ export function parseAmount(text: string): number | undefined {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : undefined;
 }
 
-const PER_MONTH: Record<BillCycle, number> = { weekly: 52 / 12, monthly: 1, quarterly: 1 / 3, yearly: 1 / 12, once: 0 };
+const PER_MONTH: Record<Exclude<BillCycle, 'days'>, number> = {
+  weekly: 52 / 12,
+  biweekly: 26 / 12,
+  monthly: 1,
+  bimonthly: 1 / 2,
+  quarterly: 1 / 3,
+  halfyearly: 1 / 6,
+  yearly: 1 / 12,
+  once: 0,
+};
 
-/** What a bill costs per month on average (yearly ÷ 12, weekly × 52 ÷ 12). */
-export function monthlyCost(bill: Pick<Bill, 'amount' | 'cycle'>): number {
-  return (bill.amount ?? 0) * PER_MONTH[bill.cycle];
+/** What a bill costs per month on average (yearly ÷ 12, weekly × 52 ÷ 12, an 84-day plan × 365 ÷ 84 ÷ 12). */
+export function monthlyCost(bill: Pick<Bill, 'amount' | 'cycle' | 'intervalDays'>): number {
+  const perMonth =
+    bill.cycle === 'days' ? 365 / 12 / Math.max(1, bill.intervalDays || DEFAULT_INTERVAL_DAYS) : PER_MONTH[bill.cycle];
+  return (bill.amount ?? 0) * perMonth;
 }
 
 export interface SpendLine {
@@ -167,11 +195,20 @@ export function formatDay(ms: number, now: number): string {
 
 export const CYCLE_LABELS: Record<BillCycle, string> = {
   weekly: 'Every week',
+  biweekly: 'Every 2 weeks',
   monthly: 'Every month',
+  bimonthly: 'Every 2 months',
   quarterly: 'Every 3 months',
+  halfyearly: 'Every 6 months',
   yearly: 'Every year',
+  days: 'Every few days',
   once: 'Just once',
 };
+
+/** "Every 84 days" for a 'days' bill, else the cycle's label. */
+export function cycleLabel(bill: Pick<Bill, 'cycle' | 'intervalDays'>): string {
+  return bill.cycle === 'days' ? `Every ${bill.intervalDays || DEFAULT_INTERVAL_DAYS} days` : CYCLE_LABELS[bill.cycle];
+}
 
 export type DueTone = 'danger' | 'warning' | 'normal' | 'muted';
 
@@ -225,8 +262,8 @@ export function dueSoon(bills: readonly Bill[], now: number, days = 3): Bill[] {
 // ── Notifications ──────────────────────────────────────────────────────────
 
 export const BILL_PREFIX = 'forward-bill:';
-/** iOS allows 64 pending notifications per app; item reminders use up to 40 of them. */
-export const MAX_BILL_NOTIFICATIONS = 20;
+/** iOS allows 64 pending notifications per app: item reminders 40, bills 16, birthdays 8. */
+export const MAX_BILL_NOTIFICATIONS = 16;
 export const REMIND_HOUR = 9;
 
 export interface BillNotification {

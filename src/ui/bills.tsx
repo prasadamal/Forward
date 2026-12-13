@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import type { Bill } from '../types';
 import { dayNoon, daysUntil, dueLabel, DueTone, formatMoney, noonOf } from '../bills/plan';
 import { SERVICE_GROUPS, SERVICES, ServiceDef } from '../bills/services';
+import { useVault } from '../store/vault';
+import { paidThisCycle } from '../money/plan';
 import { radius, space, useTheme } from '../theme';
 import { Txt } from './primitives';
 import { Sheet } from './Sheet';
@@ -40,6 +42,8 @@ export function BillRow({
   const { c } = useTheme();
   const toneColor = useToneColor();
   const label = dueLabel(bill, now);
+  const paid = useVault(s => (bill.amount && !bill.ended ? paidThisCycle(bill, s.money) : 0));
+  const left = bill.amount && paid > 0 ? Math.max(0, bill.amount - paid) : undefined;
   const doneLabel = bill.kind === 'trial' ? `Mark ${bill.name} trial as cancelled` : `Mark ${bill.name} as paid`;
   return (
     <Pressable
@@ -55,12 +59,20 @@ export function BillRow({
         </Txt>
         <Txt variant="small" color={toneColor(label.tone)} numberOfLines={1}>
           {label.text}
+          {left !== undefined ? ` · ${formatMoney(paid, bill.currency)} paid` : ''}
         </Txt>
       </View>
       {bill.amount ? (
-        <Txt variant="bodyStrong" color={bill.ended ? c.textMuted : c.text}>
-          {formatMoney(bill.amount, bill.currency)}
-        </Txt>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Txt variant="bodyStrong" color={bill.ended ? c.textMuted : c.text}>
+            {formatMoney(left ?? bill.amount, bill.currency)}
+          </Txt>
+          {left !== undefined ? (
+            <Txt variant="small" color={c.textMuted}>
+              left of {formatMoney(bill.amount, bill.currency)}
+            </Txt>
+          ) : null}
+        </View>
       ) : null}
       {onDone && !bill.ended ? (
         <Pressable

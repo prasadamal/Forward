@@ -6,10 +6,11 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
 import { getSession } from '../store/session';
-import { BillCycle, BillKind, BillPayment } from '../types';
+import { BillCycle, BillKind, BillPayment, PayMethod } from '../types';
 import {
   CURRENCIES,
   CYCLE_LABELS,
+  DEFAULT_INTERVAL_DAYS,
   dayNoon,
   dueLabel,
   formatDay,
@@ -23,6 +24,8 @@ import { Button, Chip, Header, ListRow, Screen, Section, TextField, Txt } from '
 import { ChoiceSheet } from '../ui/ChoiceSheet';
 import { BillEmoji, MonthCalendar, useToneColor } from '../ui/bills';
 import { toast } from '../ui/Toast';
+import { MethodChips } from '../ui/money';
+import { leftToPay, paidThisCycle } from '../money/plan';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'BillEdit'>;
@@ -33,7 +36,9 @@ const KINDS: { key: BillKind; label: string }[] = [
   { key: 'card', label: 'Credit card' },
   { key: 'trial', label: 'Free trial' },
 ];
-const CYCLES: BillCycle[] = ['monthly', 'quarterly', 'yearly', 'weekly', 'once'];
+const CYCLES: BillCycle[] = ['monthly', 'bimonthly', 'quarterly', 'halfyearly', 'yearly', 'weekly', 'biweekly', 'days', 'once'];
+/** Prepaid mobile and DTH plans. */
+const DAY_PLANS = [28, 56, 84, 90, 365];
 const REMIND: { days: number; label: string }[] = [
   { days: 0, label: 'On the day' },
   { days: 1, label: '1 day before' },
@@ -68,6 +73,10 @@ export default function BillEditScreen() {
   const [remindDays, setRemindDays] = useState(existing?.remindDays ?? preset?.remindDays ?? 2);
   const [autopay, setAutopay] = useState(existing?.autopay ?? false);
   const [cardItemId, setCardItemId] = useState<string | undefined>(existing?.cardItemId);
+  const [intervalText, setIntervalText] = useState(String(existing?.intervalDays ?? DEFAULT_INTERVAL_DAYS));
+  const [minDueText, setMinDueText] = useState(existing?.minDue ? String(existing.minDue) : '');
+  const [payMethod, setPayMethod] = useState<PayMethod>(existing?.payMethod ?? 'upi');
+  const money = useVault(s => s.money);
   const [note, setNote] = useState(existing?.note ?? '');
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const [payments, setPayments] = useState<BillPayment[]>([]);
@@ -128,6 +137,9 @@ export default function BillEditScreen() {
       remindDays,
       autopay: kind === 'trial' ? false : autopay,
       cardItemId,
+      intervalDays: cycle === 'days' ? Math.max(1, Math.min(999, Math.round(Number(intervalText) || DEFAULT_INTERVAL_DAYS))) : undefined,
+      minDue: kind === 'card' ? parseAmount(minDueText) : undefined,
+      payMethod,
       note: note.trim(),
     };
     try {
@@ -226,7 +238,34 @@ export default function BillEditScreen() {
                   <Chip key={cy} label={CYCLE_LABELS[cy]} selected={cycle === cy} onPress={() => setCycle(cy)} />
                 ))}
               </View>
+              {cycle === 'days' ? (
+                <>
+                  <View style={styles.chips}>
+                    {DAY_PLANS.map(d => (
+                      <Chip key={d} label={`${d} days`} selected={intervalText === String(d)} onPress={() => setIntervalText(String(d))} />
+                    ))}
+                  </View>
+                  <TextField
+                    label="Or every how many days"
+                    value={intervalText}
+                    onChangeText={setIntervalText}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                    hint="Prepaid mobile plans often run 28, 56 or 84 days."
+                  />
+                </>
+              ) : null}
             </>
+          ) : null}
+          {kind === 'card' ? (
+            <TextField
+              label="Minimum due (optional)"
+              value={minDueText}
+              onChangeText={setMinDueText}
+              keyboardType="decimal-pad"
+              placeholder="700"
+              hint="So paying just the minimum is one tap."
+            />
           ) : null}
 
           <Txt variant="label" color={c.textMuted} style={styles.label}>
@@ -278,6 +317,18 @@ export default function BillEditScreen() {
             </>
           ) : null}
 
+          {kind !== 'trial' ? (
+            <>
+              <Txt variant="label" color={c.textMuted} style={styles.label}>
+                {kind === 'card' ? 'Usually paid from' : 'Usually paid by'}
+              </Txt>
+              <MethodChips value={payMethod} onChange={setPayMethod} only={kind === 'card' ? ['upi', 'bank', 'wallet', 'cash'] : ['upi', 'card', 'bank', 'cash', 'wallet']} />
+              <Txt variant="small" color={c.textMuted} style={{ marginTop: space.xs }}>
+                When it’s paid, it shows in Money with this method{kind === 'card' ? ' (as a card bill payment, not new spending)' : ''}.
+              </Txt>
+            </>
+          ) : null}
+
           <TextField
             label="Note (optional)"
             value={note}
@@ -300,6 +351,24 @@ export default function BillEditScreen() {
                 onPress={() => nav.navigate('Watchlist', { service: preset.key })}
               />
             </Section>
+          ) : null}
+
+          {existing && !existing.ended && existing.kind !== 'trial' ? (
+            <View style={[styles.payBox, { borderColor: c.border }]}>
+              <View style={{ flex: 1 }}>
+                <Txt variant="bodyStrong">
+                  {existing.amount
+                    ? `${formatMoney(leftToPay(existing, money) ?? 0, existing.currency)} left to pay`
+                    : 'Paid this one?'}
+                </Txt>
+                <Txt variant="small" color={c.textSecondary}>
+                  {paidThisCycle(existing, money) > 0 && existing.amount
+                    ? `${formatMoney(paidThisCycle(existing, money), existing.currency)} of ${formatMoney(existing.amount, existing.currency)} paid`
+                    : 'Pay all of it, or a part now and the rest later'}
+                </Txt>
+              </View>
+              <Button title="Pay" compact onPress={() => nav.navigate('BillPay', { billId: existing.id })} />
+            </View>
           ) : null}
 
           {existing ? (
@@ -392,4 +461,13 @@ const styles = StyleSheet.create({
     marginBottom: space.lg,
   },
   payment: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  payBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    padding: space.md,
+    marginBottom: space.xl,
+  },
 });

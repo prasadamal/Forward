@@ -8,6 +8,8 @@ import {
   ItemMeta,
   ItemSecret,
   ItemType,
+  MoneyEntry,
+  Occasion,
   Source,
   StoredBlob,
   VaultSettings,
@@ -73,10 +75,112 @@ export type BillPatch = Partial<
     | 'remindDays'
     | 'autopay'
     | 'cardItemId'
+    | 'intervalDays'
+    | 'minDue'
+    | 'payMethod'
     | 'note'
     | 'ended'
   >
 >;
+
+export type NewMoneyInput = Omit<MoneyEntry, 'id' | 'createdAt' | 'updatedAt'> & { id?: string };
+export type MoneyPatch = Partial<Omit<MoneyEntry, 'id' | 'createdAt' | 'updatedAt'>>;
+export type NewOccasionInput = Omit<Occasion, 'id' | 'createdAt' | 'updatedAt'> & { id?: string };
+export type OccasionPatch = Partial<Omit<Occasion, 'id' | 'createdAt' | 'updatedAt'>>;
+
+interface MoneyRow {
+  id: string;
+  kind: string;
+  amount: number;
+  currency: string;
+  category: string;
+  method: string;
+  card_item_id: string | null;
+  bill_id: string | null;
+  bill_due_at: number | null;
+  person: string | null;
+  settled_at: number | null;
+  note: string;
+  at: number;
+  source: string;
+  created_at: number;
+  updated_at: number;
+}
+
+function toMoney(r: MoneyRow): MoneyEntry {
+  return {
+    id: r.id,
+    kind: r.kind as MoneyEntry['kind'],
+    amount: r.amount,
+    currency: r.currency,
+    category: r.category,
+    method: r.method as MoneyEntry['method'],
+    cardItemId: r.card_item_id ?? undefined,
+    billId: r.bill_id ?? undefined,
+    billDueAt: r.bill_due_at ?? undefined,
+    person: r.person ?? undefined,
+    settledAt: r.settled_at ?? undefined,
+    note: r.note,
+    at: r.at,
+    source: r.source as MoneyEntry['source'],
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+const MONEY_COLS: Record<keyof MoneyPatch, string> = {
+  kind: 'kind',
+  amount: 'amount',
+  currency: 'currency',
+  category: 'category',
+  method: 'method',
+  cardItemId: 'card_item_id',
+  billId: 'bill_id',
+  billDueAt: 'bill_due_at',
+  person: 'person',
+  settledAt: 'settled_at',
+  note: 'note',
+  at: 'at',
+  source: 'source',
+};
+
+interface OccasionRow {
+  id: string;
+  kind: string;
+  name: string;
+  month: number;
+  day: number;
+  year: number | null;
+  remind_days: number;
+  note: string;
+  created_at: number;
+  updated_at: number;
+}
+
+function toOccasion(r: OccasionRow): Occasion {
+  return {
+    id: r.id,
+    kind: r.kind as Occasion['kind'],
+    name: r.name,
+    month: r.month,
+    day: r.day,
+    year: r.year ?? undefined,
+    remindDays: r.remind_days,
+    note: r.note,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+const OCCASION_COLS: Record<keyof OccasionPatch, string> = {
+  kind: 'kind',
+  name: 'name',
+  month: 'month',
+  day: 'day',
+  year: 'year',
+  remindDays: 'remind_days',
+  note: 'note',
+};
 
 interface BillRow {
   id: string;
@@ -92,6 +196,9 @@ interface BillRow {
   remind_days: number;
   autopay: number;
   card_item_id: string | null;
+  interval_days: number | null;
+  min_due: number | null;
+  pay_method: string | null;
   note: string;
   ended: number;
   last_paid_at: number | null;
@@ -122,6 +229,9 @@ function toBill(r: BillRow): Bill {
     remindDays: r.remind_days,
     autopay: r.autopay === 1,
     cardItemId: r.card_item_id ?? undefined,
+    intervalDays: r.interval_days ?? undefined,
+    minDue: r.min_due ?? undefined,
+    payMethod: (r.pay_method as Bill['payMethod']) ?? undefined,
     note: r.note,
     ended: r.ended === 1,
     lastPaidAt: r.last_paid_at ?? undefined,
@@ -709,8 +819,8 @@ export class VaultRepository {
       const id = input.id ?? this.deps.newId();
       await this.db.run(
         `INSERT INTO bills (id, kind, name, service, emoji, amount, currency, cycle, due_at, anchor_day, remind_days,
-                            autopay, card_item_id, note, ended, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                            autopay, card_item_id, interval_days, min_due, pay_method, note, ended, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           input.kind,
@@ -725,6 +835,9 @@ export class VaultRepository {
           input.remindDays,
           input.autopay ? 1 : 0,
           input.cardItemId ?? null,
+          input.intervalDays ?? null,
+          input.minDue ?? null,
+          input.payMethod ?? null,
           input.note,
           input.ended ? 1 : 0,
           now,
@@ -752,6 +865,9 @@ export class VaultRepository {
         remindDays: 'remind_days',
         autopay: 'autopay',
         cardItemId: 'card_item_id',
+        intervalDays: 'interval_days',
+        minDue: 'min_due',
+        payMethod: 'pay_method',
         note: 'note',
         ended: 'ended',
       };
@@ -776,6 +892,8 @@ export class VaultRepository {
     return this.write(async () => {
       await this.db.transaction(async () => {
         await this.db.run('DELETE FROM bill_payments WHERE bill_id = ?', [id]);
+        // Money already spent stays in spending; it just isn't tied to the bill any more.
+        await this.db.run('UPDATE money_entries SET bill_id = NULL, bill_due_at = NULL WHERE bill_id = ?', [id]);
         await this.db.run('DELETE FROM bills WHERE id = ?', [id]);
       });
     });
@@ -814,6 +932,11 @@ export class VaultRepository {
       if (!last) return false;
       await this.db.transaction(async () => {
         await this.db.run('DELETE FROM bill_payments WHERE bill_id = ? AND due_at = ?', [billId, last.due_at]);
+        // The payment that closed that due date goes too; part payments made earlier stay.
+        await this.db.run(
+          "DELETE FROM money_entries WHERE bill_id = ? AND bill_due_at = ? AND source IN ('bill', 'auto')",
+          [billId, last.due_at],
+        );
         const prev = await this.db.get<{ paid_at: number | null }>(
           'SELECT MAX(paid_at) AS paid_at FROM bill_payments WHERE bill_id = ?',
           [billId],
@@ -834,6 +957,155 @@ export class VaultRepository {
       ? await this.db.all<PaymentRow>('SELECT * FROM bill_payments WHERE bill_id = ? ORDER BY due_at DESC LIMIT ?', [billId, limit])
       : await this.db.all<PaymentRow>('SELECT * FROM bill_payments ORDER BY paid_at DESC LIMIT ?', [limit]);
     return rows.map(toPayment);
+  }
+
+  // ── Money ────────────────────────────────────────────────────────────────
+
+  async listMoney(): Promise<MoneyEntry[]> {
+    const rows = await this.db.all<MoneyRow>('SELECT * FROM money_entries ORDER BY at DESC, created_at DESC');
+    return rows.map(toMoney);
+  }
+
+  private async insertMoney(input: NewMoneyInput): Promise<string> {
+    const now = this.deps.now();
+    const id = input.id ?? this.deps.newId();
+    await this.db.run(
+      `INSERT INTO money_entries (id, kind, amount, currency, category, method, card_item_id, bill_id, bill_due_at,
+         person, settled_at, note, at, source, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        input.kind,
+        Math.abs(input.amount),
+        input.currency,
+        input.category,
+        input.method,
+        input.cardItemId ?? null,
+        input.billId ?? null,
+        input.billDueAt ?? null,
+        input.person?.trim() || null,
+        input.settledAt ?? null,
+        input.note,
+        input.at,
+        input.source,
+        now,
+        now,
+      ],
+    );
+    return id;
+  }
+
+  addMoney(inputs: NewMoneyInput[]): Promise<string[]> {
+    return this.write(async () => {
+      const ids: string[] = [];
+      await this.db.transaction(async () => {
+        for (const input of inputs) ids.push(await this.insertMoney(input));
+      });
+      return ids;
+    });
+  }
+
+  updateMoney(id: string, patch: MoneyPatch): Promise<void> {
+    return this.write(async () => {
+      const sets: string[] = [];
+      const params: SQLValue[] = [];
+      for (const key of Object.keys(MONEY_COLS) as (keyof MoneyPatch)[]) {
+        if (!(key in patch)) continue;
+        let v = patch[key] as unknown;
+        if (key === 'amount') v = Math.abs(Number(v));
+        if (key === 'person') v = String(v ?? '').trim() || null;
+        sets.push(`${MONEY_COLS[key]} = ?`);
+        params.push((v ?? null) as SQLValue);
+      }
+      if (!sets.length) return;
+      sets.push('updated_at = ?');
+      params.push(this.deps.now(), id);
+      await this.db.run(`UPDATE money_entries SET ${sets.join(', ')} WHERE id = ?`, params);
+    });
+  }
+
+  deleteMoney(ids: string[]): Promise<void> {
+    if (!ids.length) return Promise.resolve();
+    return this.write(async () => {
+      await this.db.run(`DELETE FROM money_entries WHERE id IN (${placeholders(ids.length)})`, ids);
+    });
+  }
+
+  /**
+   * A payment towards a bill: the money entry, and when it settles the due date,
+   * the bill moves on (one transaction, so the two never disagree).
+   */
+  payBill(entry: NewMoneyInput, settle: { dueAt: number; amount?: number; nextDueAt: number | null } | null): Promise<void> {
+    return this.write(async () => {
+      await this.db.transaction(async () => {
+        await this.insertMoney(entry);
+        if (!settle || !entry.billId) return;
+        await this.db.run(
+          'INSERT OR REPLACE INTO bill_payments (bill_id, due_at, paid_at, amount, auto) VALUES (?, ?, ?, ?, 0)',
+          [entry.billId, settle.dueAt, entry.at, settle.amount ?? null],
+        );
+        await this.db.run(
+          `UPDATE bills SET due_at = COALESCE(?, due_at), ended = CASE WHEN ? IS NULL THEN 1 ELSE ended END,
+             last_paid_at = ?, updated_at = ? WHERE id = ?`,
+          [settle.nextDueAt, settle.nextDueAt, entry.at, this.deps.now(), entry.billId],
+        );
+      });
+    });
+  }
+
+  // ── Birthdays & anniversaries ────────────────────────────────────────────
+
+  async listOccasions(): Promise<Occasion[]> {
+    const rows = await this.db.all<OccasionRow>('SELECT * FROM occasions ORDER BY month, day, name');
+    return rows.map(toOccasion);
+  }
+
+  addOccasions(inputs: NewOccasionInput[]): Promise<number> {
+    return this.write(async () => {
+      let added = 0;
+      await this.db.transaction(async () => {
+        for (const o of inputs) {
+          // The same person and date twice (a contacts file imported again) is skipped.
+          const twin = await this.db.get<{ id: string }>(
+            'SELECT id FROM occasions WHERE lower(name) = lower(?) AND kind = ? AND month = ? AND day = ?',
+            [o.name.trim(), o.kind, o.month, o.day],
+          );
+          if (twin) continue;
+          const now = this.deps.now();
+          await this.db.run(
+            `INSERT INTO occasions (id, kind, name, month, day, year, remind_days, note, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [o.id ?? this.deps.newId(), o.kind, o.name.trim() || 'Someone', o.month, o.day, o.year ?? null, o.remindDays, o.note, now, now],
+          );
+          added++;
+        }
+      });
+      return added;
+    });
+  }
+
+  updateOccasion(id: string, patch: OccasionPatch): Promise<void> {
+    return this.write(async () => {
+      const sets: string[] = [];
+      const params: SQLValue[] = [];
+      for (const key of Object.keys(OCCASION_COLS) as (keyof OccasionPatch)[]) {
+        if (!(key in patch)) continue;
+        let v = patch[key] as unknown;
+        if (key === 'name') v = String(v ?? '').trim() || 'Someone';
+        sets.push(`${OCCASION_COLS[key]} = ?`);
+        params.push((v ?? null) as SQLValue);
+      }
+      if (!sets.length) return;
+      sets.push('updated_at = ?');
+      params.push(this.deps.now(), id);
+      await this.db.run(`UPDATE occasions SET ${sets.join(', ')} WHERE id = ?`, params);
+    });
+  }
+
+  deleteOccasion(id: string): Promise<void> {
+    return this.write(async () => {
+      await this.db.run('DELETE FROM occasions WHERE id = ?', [id]);
+    });
   }
 
   // ── Settings & metadata ──────────────────────────────────────────────────
