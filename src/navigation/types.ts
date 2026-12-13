@@ -1,5 +1,5 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
-import { ItemType } from '../types';
+import { ItemType, MoneyKind, PayMethod } from '../types';
 
 /** Virtual folders shown alongside real ones. */
 export const INBOX = '@inbox';
@@ -38,4 +38,29 @@ export type RootStackParamList = {
   Import: { focus?: 'passwords'; shared?: { uri: string; name: string } } | undefined;
   /** Weak, reused and old passwords. */
   PasswordHealth: undefined;
+  /** Spending and income for a month. */
+  Money: undefined;
+  /** Add or edit one money entry. The extra fields prefill a new one (from a bank message). */
+  MoneyEdit:
+    | {
+        entryId?: string;
+        kind?: MoneyKind;
+        amount?: number;
+        currency?: string;
+        category?: string;
+        method?: PayMethod;
+        cardItemId?: string;
+        note?: string;
+        at?: number;
+        fromMessage?: boolean;
+      }
+    | undefined;
+  /** Paste (or receive) bank and UPI messages, check them, add them in one go. */
+  MoneyPaste: { text?: string } | undefined;
+  /** Pay all or part of a bill's current due date. */
+  BillPay: { billId: string };
+  /** Add or edit a ticket or an important document in the Wallet. */
+  PassEdit: { mode: 'ticket' | 'doc'; itemId?: string };
+  /** Birthdays and anniversaries. */
+  Occasions: undefined;
 };

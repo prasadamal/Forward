@@ -20,7 +20,8 @@ import { SourceBadge, Thumb } from '../ui/items';
 import { FolderPickerSheet } from '../ui/folders';
 import { RecognitionSheet } from '../ui/RecognitionSheet';
 import { canReadPictures, recognizePicture } from '../recognize/reader';
-import { Recognition } from '../recognize/rules';
+import { AnyRecognition } from '../recognize/everything';
+import { readMessages } from '../money/messages';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'Forwarded'>;
@@ -155,7 +156,7 @@ export default function ForwardedScreen() {
   const [failed, setFailed] = useState<string | null>(null);
   const [pickFor, setPickFor] = useState<string | null>(null);
   const [note, setNote] = useState('');
-  const [recognized, setRecognized] = useState<{ itemId: string; result: Recognition } | null>(null);
+  const [recognized, setRecognized] = useState<{ itemId: string; result: AnyRecognition } | null>(null);
   const getBlob = useVault(s => s.getBlob);
   const started = useRef(false);
 
@@ -186,6 +187,26 @@ export default function ForwardedScreen() {
         })
         .catch(e => setFailed(e instanceof Error ? e.message : String(e)));
     };
+    // A bank or UPI message shared from the SMS app: offer to add it to spending instead of keeping a note.
+    const sharedText = share.text?.trim() ?? '';
+    if (!share.files.length && sharedText && !/https?:\/\//i.test(sharedText) && readMessages(sharedText, Date.now()).length) {
+      Alert.alert(
+        'Looks like a bank message',
+        'Add it to your spending (or update a card bill)? Read on this phone only.',
+        [
+          { text: 'Save as a note', style: 'cancel', onPress: run },
+          {
+            text: 'Add to Money',
+            onPress: () => {
+              takeShare(share.id);
+              nav.replace('MoneyPaste', { text: sharedText });
+            },
+          },
+        ],
+        { cancelable: false },
+      );
+      return;
+    }
     // A WhatsApp "Export chat", a Takeout ZIP or a bookmarks file: offer to bring in what's inside.
     const file = share.files.length === 1 ? share.files[0] : undefined;
     const kind = file ? exportKind(file.name, share.subject) : null;

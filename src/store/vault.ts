@@ -9,13 +9,29 @@ import {
   IncomingShare,
   Item,
   ItemSecret,
+  MoneyEntry,
+  Occasion,
+  PayMethod,
   StoredBlob,
   VaultSettings,
 } from '../types';
 import { BiometricUnlockResult, KeyringState, PasscodeKind, UnlockResult } from '../security/keyring';
 import { closeSession, eraseEverything, getSession, hasSession, keyring, openSession } from './session';
-import { BillPatch, FolderPatch, ItemPatch, NewBillInput, NewItemInput, VaultRepository } from '../db/repository';
-import { autopayCatchUp, nextDueDate } from '../bills/plan';
+import {
+  BillPatch,
+  FolderPatch,
+  ItemPatch,
+  MoneyPatch,
+  NewBillInput,
+  NewItemInput,
+  NewMoneyInput,
+  NewOccasionInput,
+  OccasionPatch,
+  VaultRepository,
+} from '../db/repository';
+import { autopayCatchUp, billNextDue } from '../bills/plan';
+import { categoryForBill } from '../money/categories';
+import { paidThisCycle, settles } from '../money/plan';
 import { serviceByKey } from '../bills/services';
 import { watchServiceOf } from '../bills/watch';
 import { ensureReminderPermission } from '../reminders/notifications';
@@ -60,6 +76,10 @@ interface VaultStore {
   folders: Folder[];
   items: Item[];
   bills: Bill[];
+  /** Spending, income, card bill payments and money between people, newest first. */
+  money: MoneyEntry[];
+  /** Birthdays and anniversaries. */
+  occasions: Occasion[];
   settings: VaultSettings;
   pendingShares: IncomingShare[];
   /** Secrets may be shown without asking again until this time. */
@@ -112,6 +132,19 @@ interface VaultStore {
   /** Marks the current due date paid and moves to the next one. Returns the bill as it is now. */
   markBillPaid: (id: string) => Promise<Bill | undefined>;
   undoBillPayment: (id: string) => Promise<boolean>;
+  /**
+   * Pays towards a bill's current due date (all of it or a part). The money lands in spending (or, for
+   * a credit card, as a card bill payment), and once the due date is fully paid the bill moves on.
+   */
+  payBill: (id: string, payment: { amount?: number; method?: PayMethod; cardItemId?: string; at?: number }) => Promise<Bill | undefined>;
+  addMoney: (inputs: NewMoneyInput[]) => Promise<string[]>;
+  updateMoney: (id: string, patch: MoneyPatch) => Promise<void>;
+  deleteMoney: (ids: string[]) => Promise<void>;
+  /** A folder Forward keeps for itself ("Tickets", "Documents"), created on first use. */
+  ensureSmartFolder: (key: string, name: string, emoji: string) => Promise<string>;
+  addOccasions: (inputs: NewOccasionInput[]) => Promise<number>;
+  updateOccasion: (id: string, patch: OccasionPatch) => Promise<void>;
+  deleteOccasion: (id: string) => Promise<void>;
   /** "Want to watch" on a streaming service: a note filed under Watchlist › <service>. */
   addToWatchlist: (service: string, title: string) => Promise<Item>;
   setWatch: (itemId: string, service: string | null) => Promise<void>;
@@ -157,7 +190,12 @@ function scheduleReload(get: () => VaultStore) {
   }, 60);
 }
 
-/** Auto-pay bills whose due date has come are marked paid (on their due date). */
+/** How a bill's payment shows in spending. */
+function billMethod(bill: Bill): PayMethod {
+  return bill.payMethod ?? (bill.autopay && bill.cardItemId && bill.kind !== 'card' ? 'card' : 'upi');
+}
+
+/** Auto-pay bills whose due date has come are marked paid (on their due date), and land in spending. */
 async function catchUpAutopay(repo: VaultRepository, now: number): Promise<Bill[]> {
   let bills = await repo.listBills();
   let changed = false;
@@ -169,6 +207,23 @@ async function catchUpAutopay(repo: VaultRepository, now: number): Promise<Bill[
       r.paidDueDates.map(dueAt => ({ dueAt, paidAt: Math.min(dueAt, now), amount: bill.amount, auto: true })),
       r.nextDueAt,
     );
+    if (bill.amount) {
+      await repo.addMoney(
+        r.paidDueDates.map(dueAt => ({
+          kind: bill.kind === 'card' ? 'cardpay' : 'expense',
+          amount: bill.amount!,
+          currency: bill.currency,
+          category: categoryForBill(bill),
+          method: billMethod(bill),
+          cardItemId: bill.cardItemId,
+          billId: bill.id,
+          billDueAt: dueAt,
+          note: bill.name,
+          at: Math.min(dueAt, now),
+          source: 'auto' as const,
+        })),
+      );
+    }
     changed = true;
   }
   if (changed) bills = await repo.listBills();
@@ -216,11 +271,13 @@ export const useVault = create<VaultStore>((set, get) => {
     }
     await repo.purgeTrash(TRASH_RETENTION_MS).catch(() => undefined);
     const bills = await catchUpAutopay(repo, Date.now()).catch(() => repo.listBills());
-    const [folders, items, settings, keyringState] = await Promise.all([
+    const [folders, items, settings, keyringState, money, occasions] = await Promise.all([
       repo.listFolders(),
       repo.listItems(),
       repo.getSettings(),
       keyring.getState(),
+      repo.listMoney(),
+      repo.listOccasions(),
     ]);
     set({
       status: 'unlocked',
@@ -228,6 +285,8 @@ export const useVault = create<VaultStore>((set, get) => {
       folders,
       items,
       bills,
+      money,
+      occasions,
       settings,
       keyringState,
       notice,
@@ -270,6 +329,8 @@ export const useVault = create<VaultStore>((set, get) => {
     folders: [],
     items: [],
     bills: [],
+    money: [],
+    occasions: [],
     settings: DEFAULT_SETTINGS,
     pendingShares: [],
     revealUntil: 0,
@@ -339,7 +400,16 @@ export const useVault = create<VaultStore>((set, get) => {
       clearThumbCache();
       enrichQueue.length = 0;
       await closeSession();
-      set({ status: 'locked', folders: [], items: [], bills: [], revealUntil: 0, keyringState: await keyring.getState() });
+      set({
+        status: 'locked',
+        folders: [],
+        items: [],
+        bills: [],
+        money: [],
+        occasions: [],
+        revealUntil: 0,
+        keyringState: await keyring.getState(),
+      });
     },
 
     eraseVault: async () => {
@@ -350,6 +420,8 @@ export const useVault = create<VaultStore>((set, get) => {
         folders: [],
         items: [],
         bills: [],
+        money: [],
+        occasions: [],
         settings: DEFAULT_SETTINGS,
         keyringState: null,
         pendingShares: [],
@@ -384,8 +456,14 @@ export const useVault = create<VaultStore>((set, get) => {
     reload: async () => {
       if (!hasSession()) return;
       const { repo } = getSession();
-      const [folders, items, bills] = await Promise.all([repo.listFolders(), repo.listItems(), repo.listBills()]);
-      set({ folders, items, bills });
+      const [folders, items, bills, money, occasions] = await Promise.all([
+        repo.listFolders(),
+        repo.listItems(),
+        repo.listBills(),
+        repo.listMoney(),
+        repo.listOccasions(),
+      ]);
+      set({ folders, items, bills, money, occasions });
     },
 
     // ── Folders ──
@@ -525,35 +603,115 @@ export const useVault = create<VaultStore>((set, get) => {
     updateBill: async (id, patch) => {
       const { repo } = getSession();
       await repo.updateBill(id, patch);
-      set({ bills: await catchUpAutopay(repo, Date.now()) });
+      set({ bills: await catchUpAutopay(repo, Date.now()), money: await repo.listMoney() });
     },
 
     deleteBill: async id => {
       const { repo } = getSession();
       await repo.deleteBill(id);
-      set({ bills: await repo.listBills() });
+      set({ bills: await repo.listBills(), money: await repo.listMoney() });
     },
 
     markBillPaid: async id => {
+      const bill = get().bills.find(b => b.id === id);
+      if (!bill || bill.ended) return bill;
+      // Whatever is left on this due date, paid now.
+      const left = bill.amount ? Math.max(0, bill.amount - paidThisCycle(bill, get().money)) : undefined;
+      return get().payBill(id, { amount: left });
+    },
+
+    payBill: async (id, payment) => {
       const { repo } = getSession();
       const bill = get().bills.find(b => b.id === id);
       if (!bill || bill.ended) return bill;
-      const now = Date.now();
-      await repo.recordPayments(
-        id,
-        [{ dueAt: bill.dueAt, paidAt: now, amount: bill.amount, auto: false }],
-        nextDueDate(bill.dueAt, bill.cycle, bill.anchorDay),
-      );
-      const bills = await repo.listBills();
-      set({ bills });
+      const at = payment.at ?? Date.now();
+      const before = paidThisCycle(bill, get().money);
+      const amount = payment.amount && payment.amount > 0 ? Math.round(payment.amount * 100) / 100 : undefined;
+      const total = before + (amount ?? 0);
+      // No amount on the bill (or none given for a bill without one): the due date is simply done.
+      const done = !amount ? true : settles(bill.amount, total);
+      const settle = done ? { dueAt: bill.dueAt, amount: bill.amount ? total : amount, nextDueAt: billNextDue(bill) } : null;
+      if (amount) {
+        await repo.payBill(
+          {
+            kind: bill.kind === 'card' ? 'cardpay' : 'expense',
+            amount,
+            currency: bill.currency,
+            category: categoryForBill(bill),
+            method: payment.method ?? billMethod(bill),
+            cardItemId: payment.cardItemId ?? bill.cardItemId,
+            billId: bill.id,
+            billDueAt: bill.dueAt,
+            note: bill.name,
+            at,
+            source: done ? 'bill' : 'part',
+          },
+          settle,
+        );
+      } else if (settle) {
+        await repo.recordPayments(id, [{ dueAt: bill.dueAt, paidAt: at, amount: undefined, auto: false }], settle.nextDueAt);
+      }
+      const [bills, money] = await Promise.all([repo.listBills(), repo.listMoney()]);
+      set({ bills, money });
       return bills.find(b => b.id === id);
     },
 
     undoBillPayment: async id => {
       const { repo } = getSession();
       const ok = await repo.undoLastPayment(id);
-      set({ bills: await repo.listBills() });
+      const [bills, money] = await Promise.all([repo.listBills(), repo.listMoney()]);
+      set({ bills, money });
       return ok;
+    },
+
+    // ── Money ──
+    addMoney: async inputs => {
+      const { repo } = getSession();
+      const ids = await repo.addMoney(inputs.map(i => ({ ...i, at: i.at || Date.now() })));
+      set({ money: await repo.listMoney() });
+      return ids;
+    },
+
+    updateMoney: async (id, patch) => {
+      const { repo } = getSession();
+      await repo.updateMoney(id, patch);
+      set({ money: await repo.listMoney() });
+    },
+
+    deleteMoney: async ids => {
+      const { repo } = getSession();
+      await repo.deleteMoney(ids);
+      set({ money: await repo.listMoney() });
+    },
+
+    ensureSmartFolder: async (key, name, emoji) => {
+      const { repo } = getSession();
+      const found = (await repo.listFolders()).find(f => f.smartKey === key);
+      if (found) return found.id;
+      const folder = await repo.createFolder({ parentId: null, name, emoji, auto: true, smartKey: key });
+      set({ folders: await repo.listFolders() });
+      return folder.id;
+    },
+
+    // ── Birthdays & anniversaries ──
+    addOccasions: async inputs => {
+      const { repo } = getSession();
+      const n = await repo.addOccasions(inputs);
+      set({ occasions: await repo.listOccasions() });
+      void ensureReminderPermission();
+      return n;
+    },
+
+    updateOccasion: async (id, patch) => {
+      const { repo } = getSession();
+      await repo.updateOccasion(id, patch);
+      set({ occasions: await repo.listOccasions() });
+    },
+
+    deleteOccasion: async id => {
+      const { repo } = getSession();
+      await repo.deleteOccasion(id);
+      set({ occasions: await repo.listOccasions() });
     },
 
     addToWatchlist: async (service, title) => {
@@ -675,6 +833,7 @@ export const useVault = create<VaultStore>((set, get) => {
       try {
         const result = await repo.exclusive(db => readBackup(db, password, uri, Date.now()));
         await get().reload();
+        set({ bills: await repo.listBills() });
         return result;
       } finally {
         deleteImportedCopy(uri);

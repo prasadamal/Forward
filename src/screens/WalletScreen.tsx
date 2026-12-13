@@ -12,6 +12,9 @@ import { EmptyState, Header, IconButton, ListRow, Screen, SearchField, Section, 
 import { PaymentCard } from '../ui/PaymentCard';
 import { Sheet } from '../ui/Sheet';
 import { Item } from '../types';
+import { useVault } from '../store/vault';
+import { DocRow, TicketCard, useNow } from '../ui/passes';
+import { splitTickets } from '../wallet/tickets';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -37,6 +40,18 @@ export default function WalletScreen() {
   const items = useWalletItems();
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
+  const [showPast, setShowPast] = useState(false);
+  const all = useVault(s => s.items);
+  const now = useNow();
+  const tickets = useMemo(() => splitTickets(all, now), [all, now]);
+  const docs = useMemo(
+    () =>
+      all
+        .filter(i => i.meta.doc && !i.trashedAt)
+        .sort((a, b) => (a.meta.doc!.expiresAt ?? Infinity) - (b.meta.doc!.expiresAt ?? Infinity) || a.title.localeCompare(b.title)),
+    [all],
+  );
+  const passes = tickets.upcoming.length + tickets.past.length + docs.length;
 
   const { cards, logins, secrets } = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -59,6 +74,10 @@ export default function WalletScreen() {
     setAdding(false);
     nav.navigate('EditItem', { type });
   };
+  const addPass = (mode: 'ticket' | 'doc') => {
+    setAdding(false);
+    nav.navigate('PassEdit', { mode });
+  };
 
   return (
     <Screen>
@@ -67,11 +86,23 @@ export default function WalletScreen() {
         <Header
           title="Wallet"
           large
-          subtitle="Cards, passwords and secrets. Encrypted, never uploaded."
+          subtitle="Cards, passwords, tickets and documents. Encrypted, never uploaded."
           right={<IconButton name="add" filled label="Add to wallet" onPress={() => setAdding(true)} />}
         />
         <View style={{ paddingHorizontal: space.lg }}>
-          {!items.length ? (
+          {!query && tickets.upcoming.length ? (
+            <View style={{ marginBottom: space.xl }}>
+              <Txt variant="label" color={c.textMuted} style={styles.label}>
+                Tickets
+              </Txt>
+              <View style={{ gap: space.md }}>
+                {tickets.upcoming.map(t => (
+                  <TicketCard key={t.id} item={t} now={now} onPress={() => nav.navigate('Item', { itemId: t.id })} />
+                ))}
+              </View>
+            </View>
+          ) : null}
+          {!items.length && !passes ? (
             <>
               <EmptyState
                 emoji="👛"
@@ -180,6 +211,32 @@ export default function WalletScreen() {
             </Section>
           ) : null}
 
+          {!query && docs.length ? (
+            <Section title={`Documents · ${docs.length}`}>
+              {docs.map((d, i) => (
+                <DocRow key={d.id} item={d} now={now} last={i === docs.length - 1} onPress={() => nav.navigate('Item', { itemId: d.id })} />
+              ))}
+            </Section>
+          ) : null}
+
+          {!query && tickets.past.length ? (
+            <View style={{ marginBottom: space.xl }}>
+              <Pressable onPress={() => setShowPast(v => !v)} accessibilityRole="button" style={styles.pastHead}>
+                <Txt variant="label" color={c.textMuted}>
+                  Past tickets ({tickets.past.length})
+                </Txt>
+                <Ionicons name={showPast ? 'chevron-up' : 'chevron-down'} size={16} color={c.textMuted} />
+              </Pressable>
+              {showPast ? (
+                <View style={{ gap: space.md, marginTop: space.sm }}>
+                  {tickets.past.slice(0, 20).map(t => (
+                    <TicketCard key={t.id} item={t} now={now} onPress={() => nav.navigate('Item', { itemId: t.id })} />
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
           {query && !cards.length && !logins.length && !secrets.length ? (
             <EmptyState emoji="🔍" title="Nothing matches" body={`No card, password or note matches “${query.trim()}”.`} />
           ) : null}
@@ -192,6 +249,8 @@ export default function WalletScreen() {
             <ListRow title="Password" subtitle="With a generator and two-factor codes" icon="key-outline" iconColor="#2EBD85" chevron onPress={() => add('login')} />
             <ListRow title="Debit or credit card" subtitle="Number, expiry, CVV and PIN" icon="card-outline" chevron onPress={() => add('card')} />
             <ListRow title="Secure note" subtitle="Wi-Fi, locker codes, ID numbers…" icon="lock-closed-outline" iconColor="#FF7A45" chevron onPress={() => add('secret')} />
+            <ListRow title="Ticket" subtitle="Movie, train, bus, flight or event, with a countdown" icon="ticket-outline" iconColor="#7C3AED" chevron onPress={() => addPass('ticket')} />
+            <ListRow title="Important document" subtitle="Degree certificate, ID, passport, insurance, warranty" icon="document-text-outline" iconColor="#1D4ED8" chevron onPress={() => addPass('doc')} />
             <ListRow
               title="Import passwords"
               subtitle="From another password manager"
@@ -216,4 +275,5 @@ const styles = StyleSheet.create({
   tool: { flex: 1, padding: space.lg, borderRadius: radius.xl, gap: 2 },
   avatar: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   badge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  pastHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

@@ -5,17 +5,22 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
-import { Recognition } from '../recognize/rules';
+import { AnyRecognition } from '../recognize/everything';
+import { useApplyStatement } from '../money/useApplyStatement';
+import { categoryOf, methodLabel } from '../money/categories';
+import { clock, ticketEmoji, ticketReminderAt, TICKET_KINDS } from '../wallet/tickets';
 import { dayNoon, formatDay, formatMoney } from '../bills/plan';
 import { space, useTheme } from '../theme';
 import { Button, IconName, Txt } from './primitives';
 import { Sheet } from './Sheet';
 import { toast } from './Toast';
 
-const HEADINGS: Record<Recognition['kind'], { title: (r: Recognition) => string; icon: IconName }> = {
+const HEADINGS: Record<AnyRecognition['kind'], { title: (r: AnyRecognition) => string; icon: IconName }> = {
   bill: { title: r => (r.kind === 'bill' && r.bill.kind === 'card' ? 'Looks like a card bill' : 'Looks like a bill'), icon: 'card-outline' },
   login: { title: () => 'Looks like a login', icon: 'key-outline' },
   '2fa': { title: () => 'Looks like a two-factor QR code', icon: 'qr-code-outline' },
+  ticket: { title: () => 'Looks like a ticket', icon: 'ticket-outline' },
+  payment: { title: r => (r.kind === 'payment' && r.payment.kind === 'income' ? 'Looks like money that came in' : 'Looks like a payment'), icon: 'cash-outline' },
 };
 
 /**
@@ -29,7 +34,7 @@ export function RecognitionSheet({
   onClose,
 }: {
   imageItemId: string;
-  result: Recognition | null;
+  result: AnyRecognition | null;
   onClose: () => void;
 }) {
   const { c } = useTheme();
@@ -38,6 +43,10 @@ export function RecognitionSheet({
   const createItem = useVault(s => s.createItem);
   const updateItem = useVault(s => s.updateItem);
   const items = useVault(s => s.items);
+  const addMoney = useVault(s => s.addMoney);
+  const ensureSmartFolder = useVault(s => s.ensureSmartFolder);
+  const setItemFolders = useVault(s => s.setItemFolders);
+  const applyStatement = useApplyStatement();
   const [busy, setBusy] = useState(false);
   if (!result) return null;
   const now = Date.now();
@@ -58,6 +67,24 @@ export function RecognitionSheet({
       ? `${card ? 'Links to the card in your Wallet and reminds' : 'Reminds'} you 3 days before`
       : 'No due date found, so you’ll pick it next';
     primary = b.dueAt ? 'Add to Bills' : 'Add to Bills…';
+  } else if (result.kind === 'ticket') {
+    const t = result.ticket;
+    rows.push(['Ticket', `${ticketEmoji(t.kind)} ${TICKET_KINDS.find(k => k.key === t.kind)?.label ?? 'Ticket'}`]);
+    if (t.title) rows.push(['For', t.title]);
+    if (t.startsAt) rows.push(['When', `${formatDay(t.startsAt, now)} · ${clock(t.startsAt)}`, true]);
+    if (t.from || t.to) rows.push(['Route', [t.from, t.to].filter(Boolean).join(' → ')]);
+    if (t.seats) rows.push(['Seats', t.seats]);
+    if (t.bookingRef) rows.push(['Booking', t.bookingRef]);
+    note = 'Goes to Wallet › Tickets with a countdown, and reminds you before it starts';
+    primary = 'Add to Wallet';
+  } else if (result.kind === 'payment') {
+    const p = result.payment;
+    rows.push([p.kind === 'income' ? 'Came in' : 'Paid', formatMoney(p.amount, p.currency)]);
+    if (p.party) rows.push([p.kind === 'income' ? 'From' : 'To', p.party]);
+    rows.push(['By', methodLabel(p.method)]);
+    rows.push(['For', categoryOf(p.category).label]);
+    note = 'Adds it to your spending. Tap it in Money later to change anything';
+    primary = p.kind === 'income' ? 'Add to income' : 'Add to spending';
   } else if (result.kind === 'login') {
     const l = result.login;
     if (l.website) rows.push(['Website', l.website]);
@@ -89,6 +116,12 @@ export function RecognitionSheet({
           nav.navigate('BillEdit', { service: isCard ? 'credit-card' : 'other' });
           return;
         }
+        if (isCard && b.amount !== undefined) {
+          // Next month's statement updates the same card's bill instead of adding another.
+          toast(await applyStatement({ issuer: b.issuer, last4: b.last4, amount: b.amount, minimum: b.minimum, currency: b.currency, dueAt: b.dueAt }));
+          onClose();
+          return;
+        }
         const card = b.last4 ? walletCard(b.last4) : undefined;
         const name = b.issuer ? `${b.issuer} card` : b.last4 ? `Card ending ${b.last4}` : isCard ? 'Credit card bill' : 'Bill';
         const due = dayNoon(b.dueAt);
@@ -108,6 +141,36 @@ export function RecognitionSheet({
           note: b.minimum !== undefined ? `Minimum due ${formatMoney(b.minimum, b.currency)}` : '',
         });
         toast('Added to Bills');
+      } else if (result.kind === 'ticket') {
+        const t = result.ticket;
+        const item = items.find(i => i.id === imageItemId);
+        const ticket = { kind: t.kind, startsAt: t.startsAt ?? Date.now(), from: t.from, to: t.to, place: t.place, seats: t.seats, bookingRef: t.bookingRef };
+        const remindAt = ticketReminderAt(ticket, Date.now());
+        const title = t.title ?? (t.from && t.to ? `${t.from} → ${t.to}` : `${TICKET_KINDS.find(k => k.key === t.kind)?.label ?? 'Ticket'} ticket`);
+        await updateItem(imageItemId, {
+          title,
+          meta: { ...(item?.meta ?? {}), ticket, ...(remindAt ? { reminder: { at: remindAt } } : {}) },
+        });
+        const folderId = await ensureSmartFolder('wallet:tickets', 'Tickets', '🎫');
+        await setItemFolders(imageItemId, [folderId]);
+        toast('Added to Wallet › Tickets');
+      } else if (result.kind === 'payment') {
+        const p = result.payment;
+        const card = p.method === 'card' && p.last4 ? walletCard(p.last4) : undefined;
+        await addMoney([
+          {
+            kind: p.kind,
+            amount: p.amount,
+            currency: p.currency,
+            category: p.category,
+            method: p.method,
+            cardItemId: card?.id,
+            note: p.party ?? '',
+            at: p.day && p.day < Date.now() - 12 * 3600 * 1000 ? p.day : Date.now(),
+            source: 'picture',
+          },
+        ]);
+        toast(p.kind === 'income' ? 'Added to income' : 'Added to spending');
       } else if (result.kind === 'login') {
         const l = result.login;
         await createItem(

@@ -16,6 +16,12 @@ import BillEditScreen from '../screens/BillEditScreen';
 import WatchlistScreen from '../screens/WatchlistScreen';
 import ImportScreen from '../screens/ImportScreen';
 import PasswordHealthScreen from '../screens/PasswordHealthScreen';
+import MoneyScreen from '../screens/MoneyScreen';
+import MoneyEditScreen from '../screens/MoneyEditScreen';
+import MoneyPasteScreen from '../screens/MoneyPasteScreen';
+import BillPayScreen from '../screens/BillPayScreen';
+import PassEditScreen from '../screens/PassEditScreen';
+import OccasionsScreen from '../screens/OccasionsScreen';
 import { ImageViewerScreen, VideoPlayerScreen } from '../screens/MediaViewers';
 import { useTheme } from '../theme';
 
@@ -36,10 +42,16 @@ export default function AppNavigator() {
       <Stack.Screen name="Watchlist" component={WatchlistScreen} />
       <Stack.Screen name="Import" component={ImportScreen} />
       <Stack.Screen name="PasswordHealth" component={PasswordHealthScreen} />
+      <Stack.Screen name="Money" component={MoneyScreen} />
+      <Stack.Screen name="Occasions" component={OccasionsScreen} />
       <Stack.Group screenOptions={{ presentation: 'modal' }}>
         <Stack.Screen name="EditItem" component={EditItemScreen} />
         <Stack.Screen name="FolderEdit" component={FolderEditScreen} />
         <Stack.Screen name="AskAI" component={AskAIScreen} />
+        <Stack.Screen name="MoneyEdit" component={MoneyEditScreen} />
+        <Stack.Screen name="MoneyPaste" component={MoneyPasteScreen} />
+        <Stack.Screen name="BillPay" component={BillPayScreen} />
+        <Stack.Screen name="PassEdit" component={PassEditScreen} />
         <Stack.Screen name="Forwarded" component={ForwardedScreen} options={{ gestureEnabled: false }} />
       </Stack.Group>
       <Stack.Group screenOptions={{ presentation: 'fullScreenModal', animation: 'fade' }}>

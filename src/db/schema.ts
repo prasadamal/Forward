@@ -118,6 +118,46 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (item_id, kind, seq)
   );
   `,
+  // v4: money (spending, income, part payments, money lent), more bill cycles, birthdays & anniversaries
+  `
+  ALTER TABLE bills ADD COLUMN interval_days INTEGER;
+  ALTER TABLE bills ADD COLUMN min_due REAL;
+  ALTER TABLE bills ADD COLUMN pay_method TEXT;
+
+  CREATE TABLE IF NOT EXISTS money_entries (
+    id TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL,
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    category TEXT NOT NULL DEFAULT 'other',
+    method TEXT NOT NULL DEFAULT 'upi',
+    card_item_id TEXT,
+    bill_id TEXT,
+    bill_due_at INTEGER,
+    person TEXT,
+    settled_at INTEGER,
+    note TEXT NOT NULL DEFAULT '',
+    at INTEGER NOT NULL,
+    source TEXT NOT NULL DEFAULT 'manual',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS money_at ON money_entries(at);
+  CREATE INDEX IF NOT EXISTS money_bill ON money_entries(bill_id, bill_due_at);
+
+  CREATE TABLE IF NOT EXISTS occasions (
+    id TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'birthday',
+    name TEXT NOT NULL,
+    month INTEGER NOT NULL,
+    day INTEGER NOT NULL,
+    year INTEGER,
+    remind_days INTEGER NOT NULL DEFAULT 1,
+    note TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -12,6 +12,9 @@ import { radius, space, useTheme } from '../theme';
 import { Card, EmptyState, Header, IconButton, Screen, Txt } from '../ui/primitives';
 import { AddBillSheet, BillEmoji, BillRow } from '../ui/bills';
 import { Bill } from '../types';
+import { budgetStatus, monthSummary, MONTH_LONG } from '../money/plan';
+import { upcoming as upcomingOccasions, whenLabel } from '../occasions/plan';
+import { BudgetBar } from '../ui/money';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -20,6 +23,9 @@ export default function BillsScreen() {
   const nav = useNavigation<Nav>();
   const bills = useVault(s => s.bills);
   const items = useVault(s => s.items);
+  const money = useVault(s => s.money);
+  const occasions = useVault(s => s.occasions);
+  const settings = useVault(s => s.settings);
   const done = useBillDone();
   const [addOpen, setAddOpen] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
@@ -29,6 +35,11 @@ export default function BillsScreen() {
   const spend = useMemo(() => spendSummary(bills), [bills]);
   const watch = useMemo(() => whatToWatch(bills, items), [bills, items]);
   const active = bills.filter(b => !b.ended).length;
+  const today = new Date(now);
+  const currency = settings.moneyCurrency || 'INR';
+  const month = useMemo(() => monthSummary(money, today.getFullYear(), today.getMonth(), currency), [money, currency]); // eslint-disable-line react-hooks/exhaustive-deps
+  const budget = budgetStatus(settings.monthlyBudget, month.spent, today.getFullYear(), today.getMonth(), now);
+  const nextDates = useMemo(() => upcomingOccasions(occasions, now, 30).slice(0, 2), [occasions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const section = (title: string, list: Bill[], tone?: string) =>
     list.length ? (
@@ -52,6 +63,37 @@ export default function BillsScreen() {
           right={<IconButton name="add" filled label="Add a bill or subscription" onPress={() => setAddOpen(true)} />}
         />
         <View style={{ paddingHorizontal: space.lg }}>
+          <Pressable
+            onPress={() => nav.navigate('Money')}
+            accessibilityRole="button"
+            accessibilityLabel={`Money. Spent ${formatMoney(Math.round(month.spent), currency)} in ${MONTH_LONG[today.getMonth()]}`}
+            style={({ pressed }) => [styles.money, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.9 : 1 }]}
+          >
+            <View style={styles.moneyHead}>
+              <View style={{ flex: 1 }}>
+                <Txt variant="label" color={c.textMuted}>
+                  Spent in {MONTH_LONG[today.getMonth()]}
+                </Txt>
+                <Txt variant="title">{formatMoney(Math.round(month.spent), currency)}</Txt>
+              </View>
+              {month.income ? (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Txt variant="label" color={c.textMuted}>
+                    Came in
+                  </Txt>
+                  <Txt variant="h3" color={c.success}>
+                    {formatMoney(Math.round(month.income), currency)}
+                  </Txt>
+                </View>
+              ) : null}
+              <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+            </View>
+            {budget ? <BudgetBar status={budget} currency={currency} /> : null}
+            <Txt variant="small" color={c.textSecondary}>
+              {month.count ? 'UPI, card and cash in one place · tap to see where it went' : 'Track UPI, card and cash spending, salary and money lent'}
+            </Txt>
+          </Pressable>
+
           {!bills.length ? (
             <EmptyState
               emoji="🗓️"
@@ -120,6 +162,30 @@ export default function BillsScreen() {
 
           {section('Later', groups.later)}
 
+          <View style={{ marginTop: space.xl }}>
+            <Txt variant="label" color={c.textMuted} style={{ marginBottom: space.sm }}>
+              Dates to remember
+            </Txt>
+            <Pressable
+              onPress={() => nav.navigate('Occasions')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.watch, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 }]}
+            >
+              <BillEmoji emoji="🎂" size={40} />
+              <View style={{ flex: 1 }}>
+                <Txt variant="bodyStrong">Birthdays & anniversaries</Txt>
+                <Txt variant="small" color={c.textSecondary} numberOfLines={2}>
+                  {nextDates.length
+                    ? nextDates.map(o => `${o.name} · ${whenLabel(o, now).text.toLowerCase()}`).join('  ·  ')
+                    : occasions.length
+                      ? `${occasions.length} saved · none in the next month`
+                      : 'Add family and friends; Forward reminds you the day before'}
+                </Txt>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+            </Pressable>
+          </View>
+
           {groups.ended.length ? (
             <View style={{ marginTop: space.xl }}>
               <Pressable onPress={() => setShowEnded(v => !v)} accessibilityRole="button" style={styles.endedHead}>
@@ -160,4 +226,6 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
   },
   endedHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  money: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.sm, marginTop: space.md },
+  moneyHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
 });

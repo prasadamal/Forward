@@ -62,6 +62,11 @@ const BANKS: [RegExp, string][] = [
   [/bank of baroda|\bbob(card)?\b/i, 'Bank of Baroda'],
 ];
 
+/** The bank's name, when the text has one. */
+export function issuerOf(text: string): string | undefined {
+  return BANKS.find(([re]) => re.test(text))?.[1];
+}
+
 function lines(text: string): string[] {
   return text
     .split(/\r?\n/)

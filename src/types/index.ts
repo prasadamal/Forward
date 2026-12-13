@@ -112,8 +112,53 @@ export interface WatchMeta {
   watchedAt?: number;
 }
 
+/** A ticket in the Wallet: a movie, bus, train, flight or event booking (the item holds the PDF or screenshot). */
+export type TicketKind = 'movie' | 'bus' | 'train' | 'flight' | 'event' | 'other';
+
+export interface TicketMeta {
+  kind: TicketKind;
+  /** When it starts (ms): show time, departure, gates open. */
+  startsAt: number;
+  /** When it ends (ms), if known. The ticket moves to "Past" after this (or a few hours after it starts). */
+  endsAt?: number;
+  /** "Bengaluru", "PVR Orion": where it starts. */
+  from?: string;
+  /** "Kochi": where it goes (journeys only). */
+  to?: string;
+  /** Screen, coach, gate or platform. */
+  place?: string;
+  /** Seats or berths, as written on the ticket. */
+  seats?: string;
+  /** PNR or booking ID. */
+  bookingRef?: string;
+}
+
+/** An important document in the Wallet: certificates, IDs, insurance, warranties. */
+export type DocKind =
+  | 'certificate'
+  | 'id'
+  | 'passport'
+  | 'licence'
+  | 'vehicle'
+  | 'insurance'
+  | 'warranty'
+  | 'medical'
+  | 'property'
+  | 'other';
+
+export interface DocMeta {
+  kind: DocKind;
+  /** Whose document it is ("Me", "Amma"). */
+  holder?: string;
+  /** When it runs out (local noon, ms): passport, licence, insurance, PUC, warranty. */
+  expiresAt?: number;
+  issuedAt?: number;
+}
+
 /** Non-secret structured data. Safe to keep in memory while unlocked. */
 export interface ItemMeta {
+  ticket?: TicketMeta;
+  doc?: DocMeta;
   reminder?: ReminderMeta;
   watch?: WatchMeta;
   link?: LinkMeta;
@@ -218,6 +263,12 @@ export interface VaultSettings {
   billDetailsInNotifications: boolean;
   /** The "Bring in what you've already saved" card on Home was closed. */
   importTipDismissed: boolean;
+  /** Spending limit for a month in the main currency. 0 = no budget. */
+  monthlyBudget: number;
+  /** The currency new expenses start in. */
+  moneyCurrency: string;
+  /** Card-bill checks the person answered "It's fine" to ("billId:dueAt"). */
+  dismissedChecks: string[];
 }
 
 export const DEFAULT_SETTINGS: VaultSettings = {
@@ -230,13 +281,26 @@ export const DEFAULT_SETTINGS: VaultSettings = {
   smartAnswers: false,
   billDetailsInNotifications: false,
   importTipDismissed: false,
+  monthlyBudget: 0,
+  moneyCurrency: 'INR',
+  dismissedChecks: [],
 };
 
 // ── Bills & subscriptions ────────────────────────────────────────────────
 
 /** subscription: Netflix, Spotify… · bill: electricity, rent… · card: a credit card's due date · trial: a free trial that will start charging. */
 export type BillKind = 'subscription' | 'bill' | 'card' | 'trial';
-export type BillCycle = 'weekly' | 'monthly' | 'quarterly' | 'yearly' | 'once';
+/** 'days' repeats every `intervalDays` days: prepaid mobile plans run 28, 56 or 84 days. */
+export type BillCycle =
+  | 'weekly'
+  | 'biweekly'
+  | 'monthly'
+  | 'bimonthly'
+  | 'quarterly'
+  | 'halfyearly'
+  | 'yearly'
+  | 'days'
+  | 'once';
 
 export interface Bill {
   id: string;
@@ -260,6 +324,12 @@ export interface Bill {
   autopay: boolean;
   /** Wallet card this bill belongs to (credit card bills) or is paid with. */
   cardItemId?: string;
+  /** For cycle 'days': how many days between due dates (28, 84…). */
+  intervalDays?: number;
+  /** Credit cards: the minimum due on this statement. */
+  minDue?: number;
+  /** How it's usually paid, so a payment lands in spending with the right method. */
+  payMethod?: PayMethod;
   note: string;
   /** Finished: a cancelled subscription, an ended trial or a paid one-off bill. */
   ended: boolean;
@@ -305,4 +375,61 @@ export interface IncomingShare {
   origin?: 'share' | 'app';
   /** File straight into this folder instead of auto-sorting. */
   folderId?: string;
+}
+
+// ── Money: spending, income and money lent ───────────────────────────────
+
+/**
+ * expense: money spent · income: salary, bonus, refunds · cardpay: paying off a credit card bill (not
+ * new spending: the card spends were already counted) · lent / borrowed: money between people.
+ */
+export type MoneyKind = 'expense' | 'income' | 'cardpay' | 'lent' | 'borrowed';
+
+export type PayMethod = 'upi' | 'card' | 'cash' | 'bank' | 'wallet' | 'other';
+
+export interface MoneyEntry {
+  id: string;
+  kind: MoneyKind;
+  /** Always positive, in the currency's main unit. */
+  amount: number;
+  currency: string;
+  /** Key from src/money/categories.ts. */
+  category: string;
+  method: PayMethod;
+  /** Wallet card used (method 'card') or the card a cardpay settled. */
+  cardItemId?: string;
+  /** The bill this pays towards, and which due date. */
+  billId?: string;
+  billDueAt?: number;
+  /** Lent / borrowed: who. */
+  person?: string;
+  /** Lent / borrowed: when it was paid back. */
+  settledAt?: number;
+  note: string;
+  /** When it happened (ms). */
+  at: number;
+  /** manual · bill (closing a bill's due date) · part (a part payment) · auto (auto-pay) · message (read from a bank message) · picture (read from a screenshot) */
+  source: 'manual' | 'bill' | 'part' | 'auto' | 'message' | 'picture';
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Birthdays, anniversaries and other dates that come round every year. */
+export type OccasionKind = 'birthday' | 'anniversary' | 'other';
+
+export interface Occasion {
+  id: string;
+  kind: OccasionKind;
+  /** "Amma", "Rahul & Priya". */
+  name: string;
+  /** 0–11. */
+  month: number;
+  day: number;
+  /** Birth or wedding year, when known (for "turns 30"). */
+  year?: number;
+  /** Days before to remind (0 = on the day only). */
+  remindDays: number;
+  note: string;
+  createdAt: number;
+  updatedAt: number;
 }

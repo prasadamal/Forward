@@ -17,7 +17,7 @@ import { copySecret, copyText } from '../security/clipboard';
 import { ProtectFromCapture } from '../ui/ProtectFromCapture';
 import { shareItemOut } from '../actions/files';
 import { radius, space, useTheme } from '../theme';
-import { Button, Chip, EmptyState, Header, IconButton, IconName, Screen, Scroll, Txt } from '../ui/primitives';
+import { Button, Chip, EmptyState, Header, IconButton, IconName, ListRow, Screen, Scroll, Section, Txt } from '../ui/primitives';
 import { SourceBadge, TypeIcon } from '../ui/items';
 import { FolderPickerSheet } from '../ui/folders';
 import { PaymentCard } from '../ui/PaymentCard';
@@ -27,6 +27,8 @@ import { useReveal } from '../ui/useReveal';
 import { formatCardNumber } from '../wallet/cards';
 import { toast } from '../ui/Toast';
 import { ReminderCard, ReminderSheet } from '../ui/Reminder';
+import { DocRow, TicketCard, useNow } from '../ui/passes';
+import { Sheet } from '../ui/Sheet';
 import { ChoiceSheet } from '../ui/ChoiceSheet';
 import { serviceByKey, WATCH_SERVICES } from '../bills/services';
 import { isWatched, watchServiceOf } from '../bills/watch';
@@ -103,6 +105,8 @@ export default function ItemScreen() {
   const [revealed, setRevealed] = useState(false);
   const [picking, setPicking] = useState(false);
   const [reminding, setReminding] = useState(false);
+  const [moreActions, setMoreActions] = useState<{ label: string; destructive?: boolean; run: () => void }[] | null>(null);
+  const now = useNow();
 
   const enrich = useVault(s => s.enrich);
   const [showHistory, setShowHistory] = useState(false);
@@ -184,6 +188,10 @@ export default function ItemScreen() {
       { label: 'Edit', run: () => void edit() },
       { label: 'Move to folders…', run: () => setPicking(true) },
     ];
+    if (!wallet && !item.meta.ticket && !item.meta.doc && item.type !== 'link') {
+      actions.push({ label: 'Add to Wallet as a ticket', run: () => nav.navigate('PassEdit', { mode: 'ticket', itemId: item.id }) });
+      actions.push({ label: 'Add to Wallet as a document', run: () => nav.navigate('PassEdit', { mode: 'doc', itemId: item.id }) });
+    }
     if (!wallet && !item.sensitive) {
       if (item.meta.watch) actions.push({ label: 'Remove from watch list', run: () => void setWatch(item.id, null) });
       else if (!watchService) actions.push({ label: 'Want to watch on…', run: () => setWatchPick(true) });
@@ -208,10 +216,8 @@ export default function ItemScreen() {
         i => actions[i]?.run(),
       );
     } else {
-      Alert.alert(item.title || 'Item', undefined, [
-        ...actions.map(a => ({ text: a.label, style: a.destructive ? ('destructive' as const) : ('default' as const), onPress: a.run })),
-        { text: 'Cancel', style: 'cancel' as const },
-      ]);
+      // Android's alert shows three buttons at most, so the list is a sheet there.
+      setMoreActions(actions);
     }
   };
 
@@ -264,6 +270,16 @@ export default function ItemScreen() {
       />
       <Scroll>
         <ReminderCard item={item} onChange={() => setReminding(true)} />
+        {item.meta.ticket ? (
+          <View style={{ marginBottom: space.lg }}>
+            <TicketCard item={item} now={now} onPress={() => nav.navigate('PassEdit', { mode: 'ticket', itemId: item.id })} />
+          </View>
+        ) : null}
+        {item.meta.doc ? (
+          <View style={[{ marginBottom: space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, borderRadius: 16 }]}>
+            <DocRow item={item} now={now} last onPress={() => nav.navigate('PassEdit', { mode: 'doc', itemId: item.id })} />
+          </View>
+        ) : null}
         {watchDef && !wallet && !item.sensitive ? (
           <View style={[styles.watchCard, { backgroundColor: c.surface, borderColor: c.border }]}>
             <Text style={{ fontSize: 20 }}>🍿</Text>
@@ -570,6 +586,24 @@ export default function ItemScreen() {
         }}
         onClose={() => setWatchPick(false)}
       />
+      <Sheet visible={!!moreActions} onClose={() => setMoreActions(null)} title={item.title || 'Item'}>
+        <View style={{ paddingHorizontal: space.lg }}>
+          <Section>
+            {(moreActions ?? []).map((a, i, all) => (
+              <ListRow
+                key={a.label}
+                title={a.label}
+                destructive={a.destructive}
+                last={i === all.length - 1}
+                onPress={() => {
+                  setMoreActions(null);
+                  a.run();
+                }}
+              />
+            ))}
+          </Section>
+        </View>
+      </Sheet>
       {prompt}
     </Screen>
   );

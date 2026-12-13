@@ -9,7 +9,7 @@ import { folderLabelFor, sortItems, useFolderCounts, useFolderTree, useLibraryIt
 import { childrenOf } from '../folders/tree';
 import { Bill, Item } from '../types';
 import { fonts, space, useTheme } from '../theme';
-import { Banner, EmptyState, IconName, Screen, Txt } from '../ui/primitives';
+import { Banner, Button, EmptyState, IconName, Screen, Txt } from '../ui/primitives';
 import { ItemRow } from '../ui/items';
 import { FolderChip } from '../ui/folders';
 import { AddSheet } from '../ui/AddSheet';
@@ -17,12 +17,17 @@ import { dueLabel, dueSoon, formatMoney } from '../bills/plan';
 import { useBillDone } from '../bills/useBillDone';
 import { useToneColor } from '../ui/bills';
 import { formatReminder, reminderLists } from '../reminders/plan';
+import { expiringDocs, expiryStatus, splitTickets, ticketEmoji, ticketStatus } from '../wallet/tickets';
+import { OCCASION_EMOJI, upcoming as upcomingOccasions, whenLabel, yearsOn } from '../occasions/plan';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 /** How many bills and reminders "Needs you" shows at most, so Home stays short. */
 const MAX_BILLS = 2;
 const MAX_REMINDERS = 2;
+/** "Just saved" starts short; "Show more" adds a page at a time. */
+const RECENT_FIRST = 6;
+const RECENT_PAGE = 20;
 
 /**
  * Home, December 2026 "simpler" look (Amal's approved mockup): search, a short
@@ -40,7 +45,9 @@ export default function HomeScreen() {
   const dismissNotice = useVault(s => s.dismissNotice);
   const allItems = useVault(s => s.items);
   const bills = useVault(s => s.bills);
+  const occasions = useVault(s => s.occasions);
   const billDone = useBillDone();
+  const [recentShown, setRecentShown] = React.useState(RECENT_FIRST);
   const toneColor = useToneColor();
   const [addOpen, setAddOpen] = React.useState(false);
 
@@ -63,7 +70,15 @@ export default function HomeScreen() {
     [tree, counts],
   );
   const recent = useMemo(() => sortItems(items), [items]);
-  const needsYou = inboxCount > 0 || billsDue.length > 0 || reminderRows.length > 0;
+  // Tickets in the next 24 hours, birthdays today or tomorrow, documents running out within two weeks.
+  const ticketsSoon = useMemo(
+    () => splitTickets(allItems, now).upcoming.filter(t => t.meta.ticket!.startsAt - now < 24 * 60 * 60 * 1000).slice(0, 2),
+    [allItems, now],
+  );
+  const datesSoon = useMemo(() => upcomingOccasions(occasions, now, 1).slice(0, 2), [occasions, now]);
+  const docsSoon = useMemo(() => expiringDocs(allItems, now, 14).slice(0, 1), [allItems, now]);
+  const needsYou =
+    inboxCount > 0 || billsDue.length > 0 || reminderRows.length > 0 || ticketsSoon.length > 0 || datesSoon.length > 0 || docsSoon.length > 0;
 
   const header = (
     <View style={styles.top}>
@@ -137,6 +152,45 @@ export default function HomeScreen() {
                 onPress={() => nav.navigate('Tabs', { screen: 'Bills' })}
               />
             ) : null}
+            {ticketsSoon.map(t => {
+              const st = ticketStatus(t.meta.ticket!, now);
+              return (
+                <NeedRow
+                  key={t.id}
+                  emoji={ticketEmoji(t.meta.ticket!.kind)}
+                  tint={c.accentSoft}
+                  ink={c.accentFill}
+                  title={t.title || 'Ticket'}
+                  detail={st.phase === 'now' ? `Happening now · ${st.when}` : `Starts in ${st.big} · ${st.when}`}
+                  detailColor={c.accent}
+                  onPress={() => nav.navigate('Item', { itemId: t.id })}
+                />
+              );
+            })}
+            {datesSoon.map(o => (
+              <NeedRow
+                key={o.id}
+                emoji={OCCASION_EMOJI[o.kind]}
+                tint={c.accentSoft}
+                ink={c.accentFill}
+                title={`${o.name}'s ${o.kind === 'other' ? 'day' : o.kind}`}
+                detail={[whenLabel(o, now).text, yearsOn(o, now)].filter(Boolean).join(' · ')}
+                detailColor={c.accent}
+                onPress={() => nav.navigate('Occasions')}
+              />
+            ))}
+            {docsSoon.map(d => (
+              <NeedRow
+                key={d.id}
+                icon="document-text-outline"
+                tint={c.surfaceAlt}
+                ink={c.textSecondary}
+                title={d.title || 'Document'}
+                detail={expiryStatus(d.meta.doc!, now)?.text}
+                detailColor={c.warning}
+                onPress={() => nav.navigate('Item', { itemId: d.id })}
+              />
+            ))}
             {reminderRows.map(item => {
               const due = reminders.due.includes(item);
               return (
@@ -192,7 +246,7 @@ export default function HomeScreen() {
   return (
     <Screen>
       <FlatList
-        data={recent}
+        data={recent.slice(0, recentShown)}
         keyExtractor={i => i.id}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingBottom: 120 }}
@@ -201,6 +255,16 @@ export default function HomeScreen() {
             <ItemRow item={item} folderLabel={folderLabelFor(tree, item)} onPress={() => nav.navigate('Item', { itemId: item.id })} />
           </View>
         )}
+        ListFooterComponent={
+          recent.length > recentShown ? (
+            <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, gap: space.xs, alignItems: 'center' }}>
+              <Button title="Show more" variant="secondary" compact icon="chevron-down" onPress={() => setRecentShown(n => n + RECENT_PAGE)} />
+              <Txt variant="small" color={c.textMuted}>
+                {recentShown} of {recent.length} · everything is also in Folders and Search
+              </Txt>
+            </View>
+          ) : null
+        }
         ListEmptyComponent={
           <EmptyState
             emoji="📮"
@@ -225,6 +289,7 @@ export default function HomeScreen() {
 
 function NeedRow({
   icon,
+  emoji,
   tint,
   ink,
   title,
@@ -233,7 +298,8 @@ function NeedRow({
   action,
   onPress,
 }: {
-  icon: IconName;
+  icon?: IconName;
+  emoji?: string;
   tint: string;
   ink: string;
   title: string;
@@ -250,7 +316,13 @@ function NeedRow({
       style={({ pressed }) => [styles.need, { borderBottomColor: c.border, backgroundColor: pressed ? c.surfaceAlt : 'transparent' }]}
     >
       <View style={[styles.needIcon, { backgroundColor: tint }]}>
-        <Ionicons name={icon} size={16} color={ink} />
+        {emoji ? (
+          <Txt variant="body" style={{ fontSize: 15 }}>
+            {emoji}
+          </Txt>
+        ) : (
+          <Ionicons name={icon ?? 'ellipse-outline'} size={16} color={ink} />
+        )}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt variant="body" numberOfLines={1} style={{ fontWeight: '500' }}>

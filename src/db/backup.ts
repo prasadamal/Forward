@@ -190,6 +190,38 @@ export async function mergeFromAttached(db: SQLDatabase, schema: string, now: nu
       const afterBills = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM main.bills');
       bills = (afterBills?.n ?? 0) - (beforeBills?.n ?? 0);
     }
+
+    // Schema v4: bill cycles, money and birthdays.
+    const hasMoney = await db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM ${schema}.sqlite_master WHERE type = 'table' AND name = 'money_entries'`,
+    );
+    if (hasMoney?.n && hasBills?.n) {
+      await db.exec(
+        `UPDATE main.bills SET
+           interval_days = (SELECT b.interval_days FROM ${schema}.bills b WHERE b.id = main.bills.id),
+           min_due = (SELECT b.min_due FROM ${schema}.bills b WHERE b.id = main.bills.id),
+           pay_method = (SELECT b.pay_method FROM ${schema}.bills b WHERE b.id = main.bills.id)
+         WHERE interval_days IS NULL AND min_due IS NULL AND pay_method IS NULL
+           AND id IN (SELECT id FROM ${schema}.bills);`,
+      );
+    }
+    if (hasMoney?.n) {
+      await db.exec(
+        `INSERT OR IGNORE INTO main.money_entries (id, kind, amount, currency, category, method, card_item_id, bill_id,
+           bill_due_at, person, settled_at, note, at, source, created_at, updated_at)
+         SELECT id, kind, amount, currency, category, method, card_item_id, bill_id,
+           bill_due_at, person, settled_at, note, at, source, created_at, updated_at FROM ${schema}.money_entries;`,
+      );
+    }
+    const hasOccasions = await db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM ${schema}.sqlite_master WHERE type = 'table' AND name = 'occasions'`,
+    );
+    if (hasOccasions?.n) {
+      await db.exec(
+        `INSERT OR IGNORE INTO main.occasions (id, kind, name, month, day, year, remind_days, note, created_at, updated_at)
+         SELECT id, kind, name, month, day, year, remind_days, note, created_at, updated_at FROM ${schema}.occasions;`,
+      );
+    }
   });
   return { items, folders, bills };
 }

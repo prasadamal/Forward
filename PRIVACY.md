@@ -20,8 +20,10 @@ the people who make Forward, can't see anything you save.
 
 Everything you add to Forward stays on your phone, inside an encrypted database (AES-256,
 SQLCipher). That includes links, notes, images, videos and files, folders, cards, logins,
-secure notes, two-factor (2FA) setup keys and earlier passwords for your logins, and the bills
-and subscriptions you track (names, amounts and due dates). The encryption key is protected by your passcode and by your phone's secure
+secure notes, two-factor (2FA) setup keys and earlier passwords for your logins, the bills
+and subscriptions you track (names, amounts and due dates), the spending, income and money lent
+or borrowed you log, your monthly budget, tickets and important documents, and the birthdays and
+anniversaries you add. The encryption key is protected by your passcode and by your phone's secure
 hardware (the iOS Keychain or the Android Keystore). None of it is sent to us.
 
 ## What leaves your phone, and when
@@ -68,8 +70,14 @@ If you set a reminder on something you saved, or add a bill or subscription, For
 send notifications. Reminders are scheduled on your phone, not on a server. A reminder on a
 saved item only says that you asked to be reminded about something; it never shows what the
 item is. A bill reminder says a payment is due, without the bill's name or amount, unless you
-turn on Settings › Bills › Show names in bill reminders. You can turn notifications off in
-your phone's settings, and everything still appears inside Forward.
+turn on Settings › Bills › Show names in bill reminders. Birthday reminders follow the same
+setting. Ticket and document reminders say only that you asked to be reminded about something.
+You can turn notifications off in your phone's settings, and everything still appears inside
+Forward.
+
+Forward never reads your text messages, notifications or contacts. A bank or UPI message is
+read only when you paste it or share it into Forward, and it is read on your phone. Birthdays
+can come in from a contacts file (.vcf) that you choose.
 
 ## What we receive
 

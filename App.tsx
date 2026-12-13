@@ -12,6 +12,7 @@ import { navigationRef } from './src/navigation/navigationRef';
 import { useReminders } from './src/reminders/useReminders';
 import { useAssistantLinks } from './src/assistant/useAssistantLinks';
 import { useBillReminders } from './src/bills/useBillReminders';
+import { useOccasionReminders } from './src/occasions/useOccasionReminders';
 import AppNavigator from './src/navigation/AppNavigator';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import LockScreen from './src/screens/LockScreen';
@@ -68,6 +69,7 @@ function Shell() {
   useReminders(unlocked && navReady, navTick);
   useAssistantLinks(unlocked && navReady);
   useBillReminders(unlocked && navReady);
+  useOccasionReminders(unlocked && navReady);
   useEffect(() => {
     if (!unlocked) setNavReady(false);
   }, [unlocked]);
