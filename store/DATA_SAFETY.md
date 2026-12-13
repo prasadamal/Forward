@@ -23,6 +23,13 @@ Bills and subscriptions the user types in (names, amounts, due dates) are "finan
 only in the sense that they stay in the encrypted vault on the phone. Nothing is sent to the
 developer or anyone else, so the answer is still **no data collected**.
 
+Money (added December 2026): spending, income, part payments towards bills, money lent or
+borrowed, a monthly budget, tickets, important documents and birthdays the user adds all stay
+in the same encrypted vault. Bank and UPI messages are read only when the user pastes or shares
+them into Forward, with plain rules on the phone. Forward does **not** request `READ_SMS`,
+`RECEIVE_SMS` or notification access, and no new Android permission was added. Contacts are never
+read: birthdays come in from a .vcf file the user picks. Still **no data collected**.
+
 "Ask an AI" and "Export as AI memory file" only hand text or a file to the system share sheet
 when the user taps Share; the user picks the receiving app. That is user-initiated sharing,
 not collection, and Forward contains no AI SDK and calls no AI service. "Smart answers on this

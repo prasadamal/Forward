@@ -151,3 +151,31 @@ so the upgrade is tested too.
 | E8 | Copy a password on iPhone with a Mac nearby on the same Apple ID | It can't be pasted on the Mac; it's gone after 45 s even if Forward was closed |
 | E9 | Wallet search for a site or username | Only matching cards and logins are shown |
 
+
+## Device test: money, tickets, documents and birthdays (added 13 December 2026)
+
+Needs a fresh build (database version 4). Test on a phone that already has a vault with bills.
+
+| # | Do | Expect |
+| --- | --- | --- |
+| M1 | Open the app on a phone with an existing vault | Unlocks normally; bills still there; Bills tab shows "Spent in December" at the top |
+| M2 | Home › + › Spent › 120, Food, UPI › Save | Toast "Logged · ₹120"; Bills › Money shows ₹120 spent, UPI ₹120 |
+| M3 | Money › Money came in › 85000 Salary › Save; next month "Salary came in" | Income shows in green; next month one tap adds the same salary |
+| M4 | Credit card bill ₹14,000 (minimum ₹700) › tap ✓ | Pay screen opens; pay ₹4,000 by UPI › bill stays, "₹10,000 left of ₹14,000" |
+| M5 | Pay the rest | Bill moves to next month with Undo; Money shows it as a card bill payment, not spending |
+| M6 | Undo on M5 | Bill back to this month with ₹10,000 left; the ₹4,000 part stays |
+| M7 | Mark Netflix ₹649 paid | Money shows ₹649 under Subscriptions |
+| M8 | Bill › Repeats › Every few days › 84 days | Next due date 84 days later after paying |
+| M9 | Copy 3 bank SMS (UPI debit, card spend, salary credit) › Money › Paste bank messages | All 3 read with amount, method, date; "Add 3" adds them; pasting again shows "Already added" |
+| M10 | Share one bank SMS from the SMS app to Forward | "Looks like a bank message" › Add to Money opens the same screen |
+| M11 | Paste a card statement SMS for a card in the Wallet | Updates that card's bill amount, minimum and due date (no second bill) |
+| M12 | Log ₹9,200 on that card, bill says ₹14,000 | Money shows "₹4,800 of it isn't in your spending yet"; Add puts it in, It's fine hides it |
+| M13 | Set a monthly budget of 30000 | Bar and "about ₹… a day for … days" |
+| M14 | Lent ₹500 to Rahul | "Rahul owes you ₹500"; tap › Yes, settled removes it |
+| M15 | Share a BookMyShow or IRCTC screenshot | "Looks like a ticket" › Add to Wallet; Wallet › Tickets shows a countdown; reminder 3 hours before |
+| M16 | Wallet › + › Important document › passport, runs out in 20 days | Hidden until revealed; "Expires in 20 days" on Home and Wallet; reminder set |
+| M17 | Bills › Birthdays › + Amma, tomorrow | Home "Needs you" shows it; reminder at 9 am (no name unless Show names is on) |
+| M18 | Birthdays › Bring in from a contacts file (Google Contacts export .vcf) | Birthdays and anniversaries added; importing again adds nothing |
+| M19 | Home with 30+ saves | "Just saved" shows 6 and Show more |
+| M20 | Android: any item › ⋯ | All actions show in a list (not cut to three) |
+| M21 | Backup, erase, restore | Money, part payments, birthdays, tickets and documents come back |
