@@ -106,8 +106,9 @@ export default function PassEditScreen() {
         : await ensureSmartFolder('wallet:documents', 'Documents', '🗂️');
       const outcomes = await processShare(localShare(files, folderId));
       const saved = outcomes.find(o => o.status === 'saved' || o.status === 'duplicate');
-      if (!saved || saved.status === 'failed') {
-        Alert.alert('Couldn’t add the file', saved?.status === 'failed' ? saved.reason : 'Try another file.');
+      if (!saved) {
+        const failed = outcomes.find(o => o.status === 'failed');
+        Alert.alert('Couldn’t add the file', failed?.status === 'failed' ? failed.reason : 'Try another file.');
         return;
       }
       setItemId(saved.itemId);
