@@ -65,7 +65,7 @@ async function run(name, browserType, device) {
     await note.pressSequentially('Masala dosa at Vidyarthi Bhavan, Bangalore', { delay: 15 });
     await page.waitForTimeout(300);
     await page.getByRole('button', { name: 'Save' }).click();
-    await page.getByText(/Vidyarthi Bhavan/).first().waitFor({ timeout: 30_000 });
+    await page.getByText(/Vidyarthi Bhavan/).filter({ visible: true }).first().waitFor({ timeout: 30_000 });
     await page.waitForTimeout(500);
     await shot('5-home-note');
   });
@@ -76,7 +76,7 @@ async function run(name, browserType, device) {
     await shot('6-locked');
     await page.locator('input[type="password"]').fill(PASSWORD);
     await page.getByRole('button', { name: 'Unlock' }).click();
-    await page.getByText(/Vidyarthi Bhavan/).first().waitFor({ timeout: 60_000 });
+    await page.getByText(/Vidyarthi Bhavan/).filter({ visible: true }).first().waitFor({ timeout: 60_000 });
   });
   await step('wrong password is refused', async () => {
     // Locked again by reloading; a wrong password must not open the vault.
@@ -84,14 +84,14 @@ async function run(name, browserType, device) {
     await page.locator('input[type="password"]').fill('not the password');
     await page.getByRole('button', { name: 'Unlock' }).click();
     await page.waitForTimeout(2500);
-    if (await page.getByText(/Vidyarthi Bhavan/).count()) throw new Error('vault opened with a wrong password');
+    if (await page.getByText(/Vidyarthi Bhavan/).filter({ visible: true }).count()) throw new Error('vault opened with a wrong password');
     await page.locator('input[type="password"]').fill(PASSWORD);
     await page.getByRole('button', { name: 'Unlock' }).click();
-    await page.getByText(/Vidyarthi Bhavan/).first().waitFor({ timeout: 60_000 });
+    await page.getByText(/Vidyarthi Bhavan/).filter({ visible: true }).first().waitFor({ timeout: 60_000 });
   });
   let backupPath = '';
   await step('makes an encrypted backup', async () => {
-    await page.getByText('Settings', { exact: true }).last().click();
+    await page.getByText('Settings', { exact: true }).filter({ visible: true }).last().click();
     await page.getByText('On this device').waitFor();
     await shot('7-settings');
     await page.getByText('Back up or restore').click();
