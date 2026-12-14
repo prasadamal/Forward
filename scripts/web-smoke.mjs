@@ -55,9 +55,12 @@ async function run(name, browserType, device) {
   await step('saves a note', async () => {
     await page.getByRole('button', { name: 'Add something' }).last().click();
     await page.getByText('Add to Adukku').waitFor();
+    await page.waitForTimeout(900); // let the sheet finish sliding up
     await shot('4-add-sheet');
     await page.getByText('Note', { exact: true }).click();
     const note = page.getByPlaceholder(/Write anything/);
+    await note.waitFor();
+    await page.waitForTimeout(600);
     await note.click();
     await note.pressSequentially('Masala dosa at Vidyarthi Bhavan, Bangalore', { delay: 15 });
     await page.waitForTimeout(300);
