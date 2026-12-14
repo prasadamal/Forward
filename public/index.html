@@ -25,6 +25,8 @@
       body { overflow: hidden; margin: 0; background: #fff; -webkit-tap-highlight-color: transparent; }
       @media (prefers-color-scheme: dark) { body { background: #17130f; } }
       #root { display: flex; height: 100%; flex: 1; }
+      /* Text fields draw their own border, as in the phone app. */
+      input:focus, textarea:focus { outline: none; }
     </style>
   </head>
   <body>
