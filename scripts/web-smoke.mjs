@@ -57,7 +57,10 @@ async function run(name, browserType, device) {
     await page.getByText('Add to Adukku').waitFor();
     await shot('4-add-sheet');
     await page.getByText('Note', { exact: true }).click();
-    await page.getByPlaceholder(/Write anything/).fill('Masala dosa at Vidyarthi Bhavan, Bangalore');
+    const note = page.getByPlaceholder(/Write anything/);
+    await note.click();
+    await note.pressSequentially('Masala dosa at Vidyarthi Bhavan, Bangalore', { delay: 15 });
+    await page.waitForTimeout(300);
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByText(/Vidyarthi Bhavan/).first().waitFor({ timeout: 30_000 });
     await page.waitForTimeout(500);
