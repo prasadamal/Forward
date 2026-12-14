@@ -22,7 +22,7 @@ interface Option {
   run: () => void | Promise<void>;
 }
 
-/** "Add to Forward": everything that can be added by hand, in one place. */
+/** "Add to Adukku": everything that can be added by hand, in one place. */
 export function AddSheet({ visible, onClose, folderId }: { visible: boolean; onClose: () => void; folderId?: string }) {
   const { c } = useTheme();
   const nav = useNavigation<Nav>();
@@ -101,7 +101,7 @@ export function AddSheet({ visible, onClose, folderId }: { visible: boolean; onC
   );
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Add to Forward" subtitle="Tip: the fastest way is Share → Forward from any app.">
+    <Sheet visible={visible} onClose={onClose} title="Add to Adukku" subtitle="Tip: the fastest way is Share → Adukku from any app.">
       <View style={{ paddingHorizontal: space.lg }}>
         <Txt variant="label" color={c.textMuted} style={styles.label}>
           Save

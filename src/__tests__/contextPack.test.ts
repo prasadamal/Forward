@@ -107,7 +107,7 @@ describe('rendering', () => {
       { tree, question: 'Where should I eat tonight?', scope: 'Bangalore' },
     );
     const text = pack.text;
-    expect(text.startsWith('# My saved things from Forward\nCollection: Bangalore\n')).toBe(true);
+    expect(text.startsWith('# My saved things from Adukku\nCollection: Bangalore\n')).toBe(true);
     expect(text).toContain('cite its title');
     expect(text.indexOf('## My question')).toBeLessThan(text.indexOf('## Saved items (1)'));
     expect(text).toContain('Where should I eat tonight?');
@@ -192,7 +192,7 @@ describe('size limit', () => {
   it('memory files allow far more', () => {
     const pack = buildContextPack(many, { tree, kind: 'file', now: new Date(2026, 11, 7).getTime() });
     expect(pack.truncated).toBe(0);
-    expect(pack.text.startsWith('# My Forward memory')).toBe(true);
+    expect(pack.text.startsWith('# My Adukku memory')).toBe(true);
     expect(pack.text).toContain('Exported: 2026-12-07');
   });
 
@@ -206,10 +206,10 @@ describe('size limit', () => {
 describe('memoryFileName', () => {
   const now = new Date(2026, 11, 7, 9).getTime();
   it('makes a safe, dated file name', () => {
-    expect(memoryFileName('Bangalore › Food', now)).toBe('forward-memory-bangalore-food-2026-12-07.md');
-    expect(memoryFileName('Café Société!', now)).toBe('forward-memory-cafe-societe-2026-12-07.md');
-    expect(memoryFileName(undefined, now)).toBe('forward-memory-all-2026-12-07.md');
-    expect(memoryFileName('🎉🎉', now)).toBe('forward-memory-all-2026-12-07.md');
-    expect(memoryFileName('../../etc/passwd', now)).toBe('forward-memory-etc-passwd-2026-12-07.md');
+    expect(memoryFileName('Bangalore › Food', now)).toBe('adukku-memory-bangalore-food-2026-12-07.md');
+    expect(memoryFileName('Café Société!', now)).toBe('adukku-memory-cafe-societe-2026-12-07.md');
+    expect(memoryFileName(undefined, now)).toBe('adukku-memory-all-2026-12-07.md');
+    expect(memoryFileName('🎉🎉', now)).toBe('adukku-memory-all-2026-12-07.md');
+    expect(memoryFileName('../../etc/passwd', now)).toBe('adukku-memory-etc-passwd-2026-12-07.md');
   });
 });

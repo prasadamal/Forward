@@ -43,7 +43,7 @@ function noteKey(title: string, text: string): string {
   return `${title.trim().toLowerCase()}\n${text.trim().toLowerCase()}`;
 }
 
-/** Saves the ticked groups into the vault. Links already in Forward are skipped. */
+/** Saves the ticked groups into the vault. Links already in Adukku are skipped. */
 export async function saveImport(groups: ImportGroup[], options: ImportOptions, deps: ImportDeps): Promise<ImportResult> {
   const { repo } = deps;
   const records = groups.flatMap(g => g.records);

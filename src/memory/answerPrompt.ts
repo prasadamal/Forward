@@ -19,7 +19,7 @@ export const ANSWER_MAX_CHARS = 500;
 export const NO_ANSWER = 'NO_ANSWER';
 
 export const ANSWER_INSTRUCTIONS =
-  'You help someone find things they saved in an app called Forward. ' +
+  'You help someone find things they saved in an app called Adukku. ' +
   'Answer their question using ONLY the saved items given. ' +
   'Reply in at most three short sentences and name the items you used by their titles. ' +
   `If the items do not answer the question, reply with exactly ${NO_ANSWER}. ` +

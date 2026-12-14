@@ -91,7 +91,7 @@ export default function WatchlistScreen() {
             <Button title="Add" icon="add" compact onPress={() => void add()} disabled={!title.trim()} />
           </View>
           <Txt variant="small" color={c.textMuted} style={{ marginTop: space.sm }}>
-            Links you share into Forward from {name} show up here by themselves.
+            Links you share into Adukku from {name} show up here by themselves.
           </Txt>
 
           {toWatch.length ? (

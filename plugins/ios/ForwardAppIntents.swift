@@ -1,9 +1,9 @@
 import AppIntents
 import UIKit
 
-// Siri, Shortcuts and Apple Intelligence actions for Forward.
+// Siri, Shortcuts and Apple Intelligence actions for Adukku.
 //
-// Every action only OPENS Forward with a forward:// link. Nothing is read from
+// Every action only OPENS Adukku with a forward:// link. Nothing is read from
 // or written to the vault here: the app handles the link after the lock screen,
 // and "Save" asks the person to confirm inside the app. Nothing from the vault is
 // given to the system (no Spotlight index, no folder or item names).
@@ -16,7 +16,7 @@ private func openForward(_ action: String, _ items: [URLQueryItem]) {
   components.scheme = "forward"
   components.host = action
   components.queryItems = items.isEmpty ? nil : items
-  // URLComponents leaves "+" alone, but Forward reads "+" as a space.
+  // URLComponents leaves "+" alone, but Adukku reads "+" as a space.
   components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
   guard let url = components.url else { return }
   UIApplication.shared.open(url, options: [:], completionHandler: nil)
@@ -24,8 +24,8 @@ private func openForward(_ action: String, _ items: [URLQueryItem]) {
 
 @available(iOS 16.0, *)
 struct SearchForwardIntent: AppIntent {
-  static let title: LocalizedStringResource = "Search Forward"
-  static let description = IntentDescription("Opens Forward's search. Forward asks for your passcode or Face ID first.")
+  static let title: LocalizedStringResource = "Search Adukku"
+  static let description = IntentDescription("Opens Adukku's search. Adukku asks for your passcode or Face ID first.")
   static let openAppWhenRun: Bool = true
 
   @Parameter(title: "Search for")
@@ -40,8 +40,8 @@ struct SearchForwardIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct SaveToForwardIntent: AppIntent {
-  static let title: LocalizedStringResource = "Save to Forward"
-  static let description = IntentDescription("Saves text or a link to Forward, where it is sorted on your phone. You confirm inside Forward.")
+  static let title: LocalizedStringResource = "Save to Adukku"
+  static let description = IntentDescription("Saves text or a link to Adukku, where it is sorted on your phone. You confirm inside Adukku.")
   static let openAppWhenRun: Bool = true
 
   @Parameter(title: "Text or link")
@@ -56,8 +56,8 @@ struct SaveToForwardIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct OpenForwardFolderIntent: AppIntent {
-  static let title: LocalizedStringResource = "Open folder in Forward"
-  static let description = IntentDescription("Opens a Forward folder by its name, for example Bangalore.")
+  static let title: LocalizedStringResource = "Open folder in Adukku"
+  static let description = IntentDescription("Opens an Adukku folder by its name, for example Bangalore.")
   static let openAppWhenRun: Bool = true
 
   @Parameter(title: "Folder name")
@@ -76,13 +76,13 @@ struct ForwardAppShortcuts: AppShortcutsProvider {
     AppShortcut(
       intent: SearchForwardIntent(),
       phrases: ["Search \(.applicationName)", "Find something in \(.applicationName)"],
-      shortTitle: "Search Forward",
+      shortTitle: "Search Adukku",
       systemImageName: "magnifyingglass"
     )
     AppShortcut(
       intent: SaveToForwardIntent(),
       phrases: ["Save to \(.applicationName)", "Add to \(.applicationName)"],
-      shortTitle: "Save to Forward",
+      shortTitle: "Save to Adukku",
       systemImageName: "tray.and.arrow.down"
     )
     AppShortcut(

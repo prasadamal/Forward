@@ -31,7 +31,7 @@ export function folderListText(folderName: string, items: readonly Item[]): Fold
     `${name} (${links.length === 1 ? '1 link' : `${links.length} links`})`,
     lines.join('\n'),
     more > 0 ? `…and ${more} more.` : '',
-    'Saved and sorted with Forward.',
+    'Saved and sorted with Adukku.',
   ]
     .filter(Boolean)
     .join('\n\n');

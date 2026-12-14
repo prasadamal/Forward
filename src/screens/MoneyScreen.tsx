@@ -311,7 +311,7 @@ export default function MoneyScreen() {
             <EmptyState
               emoji="🪙"
               title={isThisMonth ? 'Nothing logged this month' : 'Nothing logged that month'}
-              body="Add what you spend by UPI, card or cash in a few taps, or paste your bank messages and Forward reads them. Bills you mark paid land here too."
+              body="Add what you spend by UPI, card or cash in a few taps, or paste your bank messages and Adukku reads them. Bills you mark paid land here too."
               action={{ label: 'Add spending', icon: 'add', onPress: () => nav.navigate('MoneyEdit') }}
             />
           )}

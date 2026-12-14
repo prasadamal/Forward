@@ -2,7 +2,7 @@ import ExpoModulesCore
 import UIKit
 
 /// Copies passwords and card numbers so they stay on this iPhone (no Universal
-/// Clipboard to a Mac or iPad) and expire on their own, even if Forward is closed.
+/// Clipboard to a Mac or iPad) and expire on their own, even if Adukku is closed.
 public class ForwardSecureClipboardModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ForwardSecureClipboard")

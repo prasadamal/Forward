@@ -4,14 +4,14 @@ import { normalizePhrase } from '../organizer/text';
 
 /**
  * Links that phone assistants (Siri and Shortcuts on iPhone, App Shortcuts and
- * Google's assistant on Android) use to open Forward:
+ * Google's assistant on Android) use to open Adukku:
  *
  *   forward://search?q=cafes%20in%20goa   → Search, with the query filled in
  *   forward://save?text=Try%20Truffles     → the normal "Forwarded" receipt, after you confirm
  *   forward://folder?name=Bangalore        → that folder
  *
  * Every link is handled only after the vault is unlocked, so the lock screen
- * always comes first. A link can't read anything back out of Forward.
+ * always comes first. A link can't read anything back out of Adukku.
  * Pure parsing lives here so it can be tested.
  */
 

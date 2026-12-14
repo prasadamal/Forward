@@ -109,16 +109,16 @@ export default function OnboardingScreen() {
             <Ionicons name="paper-plane" size={34} color={c.onAccent} />
           </View>
           <Txt variant="largeTitle" style={{ marginTop: space.xl }}>
-            Forward
+            Adukku
           </Txt>
           <Txt variant="h3" color={c.textSecondary} style={{ marginTop: space.sm, fontWeight: '500' }}>
-            Forward anything. Find it sorted. Keep it safe.
+            Save anything. Find it sorted. Keep it safe.
           </Txt>
           <View style={{ marginTop: space.xxl, gap: space.xl }}>
             <Feature
               icon="share-outline"
               title="Share from any app"
-              body="YouTube, Instagram, X, WhatsApp, Photos, Files… tap Share, then Forward."
+              body="YouTube, Instagram, X, WhatsApp, Photos, Files… tap Share, then Adukku."
             />
             <Feature
               icon="folder-open-outline"
@@ -197,11 +197,11 @@ export default function OnboardingScreen() {
           ) : null}
           <View style={{ gap: space.lg, marginTop: space.xl }}>
             <Feature icon="play-circle-outline" title="1. Find something you like" body="A video, reel, post, photo, meme or PDF — in any app." />
-            <Feature icon="share-social-outline" title="2. Tap Share" body="Then pick Forward. (On iPhone, tap More the first time to add it to your favourites.)" />
-            <Feature icon="sparkles-outline" title="3. That’s it" body="Forward saves it, sorts it into folders and keeps it encrypted." />
+            <Feature icon="share-social-outline" title="2. Tap Share" body="Then pick Adukku. (On iPhone, tap More the first time to add it to your favourites.)" />
+            <Feature icon="sparkles-outline" title="3. That’s it" body="Adukku saves it, sorts it into folders and keeps it encrypted." />
           </View>
           <View style={{ flex: 1, minHeight: space.xxl }} />
-          <Button title="Open Forward" onPress={() => setOnboarding(false)} />
+          <Button title="Open Adukku" onPress={() => setOnboarding(false)} />
         </Scroll>
       </Screen>
     );

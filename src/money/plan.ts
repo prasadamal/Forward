@@ -184,7 +184,7 @@ export interface CardCheck {
   key: string;
   statement: number;
   logged: number;
-  /** statement − logged. Positive: spends that aren't in Forward. */
+  /** statement − logged. Positive: spends that aren't in Adukku. */
   difference: number;
   from: number;
   to: number;
@@ -192,7 +192,7 @@ export interface CardCheck {
 
 /**
  * When a credit card bill arrives, compares it with the card spends logged in
- * Forward for that statement period. Null when there's nothing worth saying.
+ * Adukku for that statement period. Null when there's nothing worth saying.
  */
 export function cardCheck(bill: Bill, entries: readonly MoneyEntry[], dismissed: readonly string[]): CardCheck | null {
   if (bill.kind !== 'card' || bill.ended || !bill.cardItemId || !bill.amount) return null;

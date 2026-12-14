@@ -27,7 +27,7 @@ describe('folderListText', () => {
       item({ title: '', url: 'https://maps.app.goo.gl/xyz' }),
     ])!;
     expect(out.message).toBe(
-      'Goa (2 links)\n\n1. Fish thali at Ritz Classic\n   https://instagram.com/reel/abc\n2. https://maps.app.goo.gl/xyz\n\nSaved and sorted with Forward.',
+      'Goa (2 links)\n\n1. Fish thali at Ritz Classic\n   https://instagram.com/reel/abc\n2. https://maps.app.goo.gl/xyz\n\nSaved and sorted with Adukku.',
     );
     expect(out.shared).toBe(2);
     expect(out.leftOut).toBe(0);

@@ -100,7 +100,7 @@ export default function BillsScreen() {
             <EmptyState
               emoji="🗓️"
               title="Never miss a due date"
-              body="Add Netflix, rent, electricity or a credit card bill in a few taps. Forward reminds you before it’s due, and one tap marks it paid. Everything stays encrypted on this phone."
+              body="Add Netflix, rent, electricity or a credit card bill in a few taps. Adukku reminds you before it’s due, and one tap marks it paid. Everything stays encrypted on this phone."
               action={{ label: 'Add the first one', icon: 'add', onPress: () => setAddOpen(true) }}
             />
           ) : null}
@@ -181,7 +181,7 @@ export default function BillsScreen() {
                     ? nextDates.map(o => `${o.name} · ${whenLabel(o, now).text.toLowerCase()}`).join('  ·  ')
                     : occasions.length
                       ? `${occasions.length} saved · none in the next month`
-                      : 'Add family and friends; Forward reminds you the day before'}
+                      : 'Add family and friends; Adukku reminds you the day before'}
                 </Txt>
               </View>
               <Ionicons name="chevron-forward" size={18} color={c.textMuted} />

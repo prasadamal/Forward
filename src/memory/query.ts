@@ -123,7 +123,7 @@ export const SOURCE_NAMES: Record<Source, string> = {
   telegram: 'Telegram',
   web: 'the web',
   shared: 'another app',
-  manual: 'Forward',
+  manual: 'Adukku',
 };
 
 const KIND_WORDS: Record<string, KindFilter> = {

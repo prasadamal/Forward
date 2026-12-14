@@ -43,7 +43,7 @@ export function useReminders(ready: boolean, navTick: number): void {
     setTapped(null);
     Notifications.clearLastNotificationResponse();
     if (!item || item.trashedAt) {
-      toast('That reminder’s item is no longer in Forward', 'alert-circle-outline');
+      toast('That reminder’s item is no longer in Adukku', 'alert-circle-outline');
       return;
     }
     const current = navigationRef.getCurrentRoute();

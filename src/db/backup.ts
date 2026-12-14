@@ -17,7 +17,7 @@ export const MIN_BACKUP_PASSWORD = 8;
 
 export class WrongBackupPasswordError extends Error {
   constructor() {
-    super('Wrong password, or this file is not a Forward backup.');
+    super('Wrong password, or this file is not an Adukku backup.');
     this.name = 'WrongBackupPasswordError';
   }
 }
@@ -238,7 +238,7 @@ export async function importBackup(db: SQLDatabase, password: string, srcPath: s
     const version = await db.get<{ user_version: number }>('PRAGMA bk.user_version;');
     const v = version?.user_version ?? 0;
     if (v === 0) throw new WrongBackupPasswordError();
-    if (v > SCHEMA_VERSION) throw new Error('This backup was made by a newer version of Forward. Update the app first.');
+    if (v > SCHEMA_VERSION) throw new Error('This backup was made by a newer version of Adukku. Update the app first.');
     return await mergeFromAttached(db, 'bk', now);
   } finally {
     await db.exec('DETACH DATABASE bk;').catch(() => undefined);

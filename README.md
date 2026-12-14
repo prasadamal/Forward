@@ -1,18 +1,18 @@
-# Forward
+# Adukku
 
-**Forward anything. Find it sorted. Keep it safe.**
+**Save anything. Find it sorted. Keep it safe.**
 
-Forward is an iOS and Android app you share things *into* — from YouTube, Instagram, X,
+Adukku is an iOS and Android app you share things *into* — from YouTube, Instagram, X,
 WhatsApp, Photos, Files, any browser — and it files them for you, on your phone, inside an
 encrypted vault. The same vault holds the important stuff too: debit and credit cards,
 passwords and secret notes. Plus the silly memes.
 
 > You find a Bangalore food vlog on YouTube, a spot to visit on Instagram and an app for
-> Bangalore on X. Share each one to Forward. All three land in **Bangalore** — as
+> Bangalore on X. Share each one to Adukku. All three land in **Bangalore** — as
 > `Bangalore › Food`, `Bangalore › Places to Visit` and `Bangalore › Apps & Tech` — no matter
 > which app they came from.
 >
-> Instagram often hides captions from other apps. When Forward can't read a post, it says so
+> Instagram often hides captions from other apps. When Adukku can't read a post, it says so
 > and asks for a word or two ("Bangalore café") to file it.
 
 ## What it does
@@ -46,8 +46,8 @@ passwords and secret notes. Plus the silly memes.
   into text you see first and then share with ChatGPT, Claude, Gemini or anything else;
   "Export as AI memory file" makes a `.md` file for a Claude or ChatGPT Project. Search
   understands sentences ("cafés in Bangalore I saved last month", "that trek video from
-  Instagram") offline, and Siri, Shortcuts and Android shortcuts can open Forward's search.
-  Forward itself never calls an AI service, and cards, passwords and hidden items never go
+  Instagram") offline, and Siri, Shortcuts and Android shortcuts can open Adukku's search.
+  Adukku itself never calls an AI service, and cards, passwords and hidden items never go
   out. See [docs/AI_MEMORY.md](docs/AI_MEMORY.md).
 - **Yours, and only yours.** No account, no server, no analytics. Encrypted backups are a
   single file you keep wherever you like.
@@ -58,22 +58,22 @@ Everything is stored **encrypted on the device** (SQLCipher, AES-256). The vault
 protected by your passcode plus a device-bound secret held in the iOS Keychain or Android
 Keystore. See [SECURITY.md](SECURITY.md) for the full design and its limits.
 
-Because Forward has no servers, nothing you save is collected, uploaded or seen by anyone
+Because Adukku has no servers, nothing you save is collected, uploaded or seen by anyone
 else. Some practical consequences, which are not legal advice:
 
-- **No licences to store data.** Forward isn't a payment wallet. It never processes payments
+- **No licences to store data.** Adukku isn't a payment wallet. It never processes payments
   or sees card data, so there is nothing to register with banks, card networks or the RBI. It
   is a private vault on your own phone.
 - **No permission prompts for your data.** No contacts, location, camera, microphone or
   storage access. Photos and files are chosen in the system pickers, which hand over only what
   you pick. (iOS asks once before Face ID is first used, if you turn it on.)
-- **Barely any network.** Internet access is used only for optional link previews: Forward
+- **Barely any network.** Internet access is used only for optional link previews: Adukku
   asks the shared site itself, its image server, or that platform's public oEmbed endpoint
   (YouTube, X) for a title and thumbnail. Turn previews off in Settings to stay fully offline.
 - **Store listings.** Nothing is sent to the developer or to any analytics or ad SDK, which
   is what the App Store privacy label and Google Play's Data safety form ask about. Both
   stores require a privacy policy: [PRIVACY.md](PRIVACY.md) is ready to host.
-- **Encryption export compliance.** Forward contains encryption (SQLCipher), so App Store
+- **Encryption export compliance.** Adukku contains encryption (SQLCipher), so App Store
   Connect asks export-compliance questions when you upload a build. For consumer software
   using standard encryption this is a self-classification, not a licence or an approval.
   Apple's guide "Complying with encryption export regulations" walks through it; confirm the
@@ -81,7 +81,7 @@ else. Some practical consequences, which are not legal advice:
 
 ## Running it
 
-Forward uses native modules (SQLCipher, a share extension, Keychain/Keystore, biometrics), so
+Adukku uses native modules (SQLCipher, a share extension, Keychain/Keystore, biometrics), so
 it runs in a **development build, not Expo Go**. Native projects are generated from
 `app.json` by `expo prebuild` (Continuous Native Generation), so `ios/` and `android/` are not
 committed.
@@ -126,8 +126,8 @@ Checked against the store rules in force in October 2026:
   the first upload, because it can never change afterwards.
 - **iOS share extension.** It needs the App Group `group.<bundle id>` on the app and on the
   `ForwardShare` target. EAS sets this up for you. When building locally, enable App Groups for
-  both targets in Xcode and pick your team. In the share sheet, Forward appears as
-  **Forward**; the first time, users may need to tap **More** to add it to their favourites.
+  both targets in Xcode and pick your team. In the share sheet, Adukku appears as
+  **Adukku**; the first time, users may need to tap **More** to add it to their favourites.
 - **Privacy policy.** [PRIVACY.md](PRIVACY.md) is filled in. A free Render static site
   (`forward-privacy`) rebuilds it from `main` on every push and serves it at
   `https://forward-privacy.onrender.com/privacy/` (already set in `app.json`, so
@@ -140,8 +140,8 @@ Checked against the store rules in force in October 2026:
 - **Testing.** A personal Google Play account created after 13 November 2023 must run a closed
   test with at least 12 testers opted in for 14 days in a row before production unlocks. Use
   TestFlight on iOS.
-- **Listing.** "Forward" is a common word, hard to rank or trademark. Consider a store title
-  such as "Forward: Save Reels & Links", and use screenshots from a real build.
+- **Listing.** "Adukku" is a common word, hard to rank or trademark. Consider a store title
+  such as "Adukku: Save Reels & Links", and use screenshots from a real build.
 
 ## Development
 

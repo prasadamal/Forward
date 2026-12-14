@@ -131,11 +131,11 @@ function Result({
 
 function unsortedHint(source: Source, canNote: boolean): string {
   const fix = canNote
-    ? 'Add a word or two below, like “Bangalore café”, and Forward will file it.'
+    ? 'Add a word or two below, like “Bangalore café”, and Adukku will file it.'
     : 'Pick a folder, or add a note to the item later.';
   // Instagram and Facebook show post captions only to people who are logged in.
   if (source === 'instagram' || source === 'facebook') return `${SOURCE_INFO[source].label} doesn’t share post details with other apps. ${fix}`;
-  return `Forward couldn’t tell what this is about. ${fix}`;
+  return `Adukku couldn’t tell what this is about. ${fix}`;
 }
 
 export default function ForwardedScreen() {
@@ -213,7 +213,7 @@ export default function ForwardedScreen() {
     if (file && kind) {
       Alert.alert(
         `Import this ${kind}?`,
-        'Forward can bring in the links and notes inside it, so each becomes its own saved item. Or keep it as one file.',
+        'Adukku can bring in the links and notes inside it, so each becomes its own saved item. Or keep it as one file.',
         [
           { text: 'Keep as a file', style: 'cancel', onPress: run },
           {
@@ -256,13 +256,13 @@ export default function ForwardedScreen() {
   const title = !share
     ? 'Nothing to save'
     : failed
-      ? 'Couldn’t forward'
+      ? 'Couldn’t save'
       : !outcomes
-        ? 'Forwarding…'
+        ? 'Saving…'
         : allDuplicates
-          ? 'Already in Forward'
+          ? 'Already in Adukku'
           : saved.length
-            ? 'Forwarded'
+            ? 'Saved'
             : 'Nothing saved';
 
   return (

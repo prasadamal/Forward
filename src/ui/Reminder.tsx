@@ -29,7 +29,7 @@ export function useSetReminder() {
       toast(
         allowed
           ? `${verb === 'snooze' ? 'Snoozed' : 'Reminder set'}: ${when}`
-          : `Saved for ${when}. Notifications are off, so it will show under Due in Forward.`,
+          : `Saved for ${when}. Notifications are off, so it will show under Due in Adukku.`,
         allowed ? 'alarm-outline' : 'notifications-off-outline',
       );
     } catch {

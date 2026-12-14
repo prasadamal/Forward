@@ -1,6 +1,6 @@
 FORWARD — PROMPT ME
 ====================
-Read this first. It is the full story of Forward so a new developer or AI agent can continue
+Read this first. It is the full story of Adukku so a new developer or AI agent can continue
 without the founder having to explain anything again. Last updated: 8 December 2026.
 (This repo is PUBLIC: no passwords, keys or private emails belong in this file.)
 
@@ -10,8 +10,8 @@ Repo: github.com/prasadamal/Forward  ·  bundle id com.prasadamal.forward  ·  v
 
 1. THE IDEA
 -----------
-"Forward anything. Find it sorted. Keep it safe."
-You share things INTO Forward from any app (YouTube, Instagram, X, WhatsApp, Photos, Files,
+"Save anything. Find it sorted. Keep it safe."
+You share things INTO Adukku from any app (YouTube, Instagram, X, WhatsApp, Photos, Files,
 browsers) and it files them by place and topic, on your phone, in an encrypted vault.
 Example: a Bangalore food vlog, a place on Instagram and an app on X all land under Bangalore
 (Food / Places to Visit / Apps & Tech). It also holds cards, passwords and secret notes.
@@ -66,9 +66,9 @@ Google password managers). Say plainly that a lost phone means lost data without
 
 4b. PROGRESS — 8 DECEMBER 2026: "FORWARD BECOMES YOUR AI'S MEMORY"
 -------------------------------------------------------------------
-Why: every AI company locks your memory inside its own assistant; Forward can be the memory
+Why: every AI company locks your memory inside its own assistant; Adukku can be the memory
 the user owns and hands to any AI. It also gives people a reason to reopen what they saved.
-Promise kept: Forward itself never calls an AI service; the user shares text like a link.
+Promise kept: Adukku itself never calls an AI service; the user shares text like a link.
 Built (all on branch claude/forward-ai-memory, CI checks added):
 - src/memory/contextPack.ts: one privacy filter for everything that goes to an AI (no wallet,
   hidden, trashed, secrets or file contents); ~12,000-character packs, 400,000 for files.
@@ -82,7 +82,7 @@ Built (all on branch claude/forward-ai-memory, CI checks added):
 - Smart answers on this phone (Apple Foundation Models / Gemini Nano): Settings switch and JS
   done; native module modules/forward-ondevice-ai written but EXCLUDED from autolinking until
   tested on phones (Android also needs minSdk 26). Never a cloud model.
-- iOS App Intents (Search Forward, Save to Forward, Open folder) via plugins/withAppIntents.js;
+- iOS App Intents (Search Adukku, Save to Adukku, Open folder) via plugins/withAppIntents.js;
   Android App Shortcut + App Action via plugins/withAndroidShortcuts.js; forward://search,
   save, folder links handled after unlock ("save" asks to confirm).
 - Android AppFunctions (Gemini): not built; publishing to Gemini is still a private preview.
@@ -144,7 +144,7 @@ Built (branch claude/forward-ai-memory):
 - Import from other apps (Settings › Import, Home tip, Wallet › Import): Instagram/Threads
   saved posts (+ collections), YouTube playlists incl. Watch later (Google Takeout), Google
   Maps starred places and lists, Google Keep, browser bookmarks, WhatsApp/Telegram chat exports
-  (a WhatsApp "Export chat" shared to Forward asks to import), TikTok favourites, Reddit,
+  (a WhatsApp "Export chat" shared to Adukku asks to import), TikTok favourites, Reddit,
   Facebook, LinkedIn, Pinterest, Markdown/text notes, "Paste links", and password CSVs (Google,
   Apple, 1Password, Bitwarden, LastPass, Firefox, Dashlane, KeePass). X has no official export
   of bookmarks: use a browser add-on's CSV or Paste links. Code: src/import/ (fflate unzips
@@ -172,7 +172,7 @@ ForwardAppIntents.swift, set withAppIntents "enabled": false in app.json and reb
 
 6. FOUNDER ACTIONS STILL OPEN
 -----------------------------
-- Google Play account ($25) — Forward is the recommended FIRST app to ship (no server, no
+- Google Play account ($25) — Adukku is the recommended FIRST app to ship (no server, no
   moderation, cheapest way to learn the store process). Apple $99/yr later.
 - Google Play's closed test: 12 testers for 14 days per new app — recruit 15-20 testers.
 - Real-phone test of the share sheet and reminders.
@@ -188,7 +188,7 @@ ForwardAppIntents.swift, set withAppIntents "enabled": false in app.json and reb
 - Who: 18-35 in Indian cities who save food/travel/shopping reels and lose them; privacy-minded
   note-takers.
 - Headline: "Save a reel from any app. Find it by city." Trust line: "No account. No AI service.
-  Encrypted on your phone." Store title like "Forward: Save Reels & Links".
+  Encrypted on your phone." Store title like "Adukku: Save Reels & Links".
 - Channels: 20-second screen-recording reels ("I saved 40 Goa reels, here is how I find them"),
   Reddit city subs (r/bangalore, r/Kochi, r/mumbai) with genuinely useful lists, Product Hunt +
   Indie Hackers for the privacy angle, travel creators ("trip folder").

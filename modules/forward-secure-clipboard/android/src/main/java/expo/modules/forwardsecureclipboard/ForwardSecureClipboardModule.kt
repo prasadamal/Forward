@@ -22,7 +22,7 @@ class ForwardSecureClipboardModule : Module() {
 
     AsyncFunction("setSecretAsync") { text: String, _: Double ->
       val cb = clipboard ?: return@AsyncFunction false
-      val clip = ClipData.newPlainText("Forward", text)
+      val clip = ClipData.newPlainText("Adukku", text)
       val extras = PersistableBundle()
       // ClipDescription.EXTRA_IS_SENSITIVE (API 33); older versions ignore it.
       extras.putBoolean("android.content.extra.IS_SENSITIVE", true)

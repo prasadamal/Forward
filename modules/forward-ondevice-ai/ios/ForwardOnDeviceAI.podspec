@@ -1,9 +1,9 @@
 Pod::Spec.new do |s|
   s.name           = 'ForwardOnDeviceAI'
   s.version        = '0.1.0'
-  s.summary        = 'Forward: answers from the phone’s own Apple Intelligence model (never a cloud model).'
+  s.summary        = 'Adukku: answers from the phone’s own Apple Intelligence model (never a cloud model).'
   s.description    = s.summary
-  s.author         = 'Forward'
+  s.author         = 'Adukku'
   s.homepage       = 'https://github.com/prasadamal/Forward'
   s.license        = { :type => 'MIT' }
   s.platforms      = { :ios => '15.1' }

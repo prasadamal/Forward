@@ -140,7 +140,7 @@ interface VaultStore {
   addMoney: (inputs: NewMoneyInput[]) => Promise<string[]>;
   updateMoney: (id: string, patch: MoneyPatch) => Promise<void>;
   deleteMoney: (ids: string[]) => Promise<void>;
-  /** A folder Forward keeps for itself ("Tickets", "Documents"), created on first use. */
+  /** A folder Adukku keeps for itself ("Tickets", "Documents"), created on first use. */
   ensureSmartFolder: (key: string, name: string, emoji: string) => Promise<string>;
   addOccasions: (inputs: NewOccasionInput[]) => Promise<number>;
   updateOccasion: (id: string, patch: OccasionPatch) => Promise<void>;
@@ -378,7 +378,7 @@ export const useVault = create<VaultStore>((set, get) => {
     unlockWithBiometrics: async () => {
       let result: BiometricUnlockResult;
       try {
-        result = await keyring.unlockWithBiometrics('Unlock Forward');
+        result = await keyring.unlockWithBiometrics('Unlock Adukku');
       } catch {
         return { ok: false, reason: 'unavailable' };
       }
@@ -524,7 +524,7 @@ export const useVault = create<VaultStore>((set, get) => {
       const before = (await repo.getItem(id))?.folderIds ?? [];
       await repo.setItemFolders(id, folderIds);
       await repo.updateItem(id, { filing: 'manual' });
-      // A folder Forward made by itself ("Goa", "Recipes") goes away once its last item is moved out.
+      // A folder Adukku made by itself ("Goa", "Recipes") goes away once its last item is moved out.
       const dropped = before.filter(f => !folderIds.includes(f));
       const removed = dropped.length ? await pruneEmptyAutoFolders(repo, dropped) : [];
       if (removed.length) await get().reload();
@@ -830,7 +830,7 @@ export const useVault = create<VaultStore>((set, get) => {
       if (dir.exists) dir.delete();
       dir.create({ intermediates: true, idempotent: true });
       const date = new Date().toISOString().slice(0, 10);
-      const file = new File(dir, `Forward-backup-${date}.forward`);
+      const file = new File(dir, `Adukku-backup-${date}.forward`);
       await repo.exclusive(db => writeBackup(db, password, file.uri));
       return file.uri;
     },

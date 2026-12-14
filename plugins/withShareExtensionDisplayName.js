@@ -4,7 +4,7 @@ const { withFinalizedMod } = require('expo/config-plugins');
 
 /**
  * expo-share-intent derives the iOS share extension's Xcode target name from
- * its display name, so the extension can't simply be called "Forward" (that's
+ * its display name, so the extension can't simply be called "Adukku" (that's
  * the app target). The extension is created as "ForwardShare"; this plugin then
  * sets the name shown in the share sheet back to the app's name.
  *

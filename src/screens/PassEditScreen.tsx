@@ -174,7 +174,7 @@ export default function PassEditScreen() {
   };
 
   const remove = () =>
-    Alert.alert(isTicket ? 'Not a ticket?' : 'Not a document?', 'The saved file stays in Forward; it just leaves this part of the Wallet.', [
+    Alert.alert(isTicket ? 'Not a ticket?' : 'Not a document?', 'The saved file stays in Adukku; it just leaves this part of the Wallet.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -285,7 +285,7 @@ export default function PassEditScreen() {
                   </View>
                   <MonthCalendar value={expires ?? dayNoon(now + 365 * DAY)} onChange={setExpires} now={now} />
                   <Txt variant="small" color={c.textMuted} style={{ marginTop: space.xs }}>
-                    Forward reminds you a month before it runs out.
+                    Adukku reminds you a month before it runs out.
                   </Txt>
                 </>
               ) : null}

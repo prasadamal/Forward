@@ -87,7 +87,7 @@ export default function HomeScreen() {
         <View style={styles.brand}>
           <Ionicons name="paper-plane-outline" size={22} color={c.accentFill} />
           <Txt variant="h2" style={{ fontFamily: fonts.display, fontSize: 20 }}>
-            Forward
+            Adukku
           </Txt>
         </View>
         <Pressable
@@ -269,8 +269,8 @@ export default function HomeScreen() {
         ListEmptyComponent={
           <EmptyState
             emoji="📮"
-            title="Nothing forwarded yet"
-            body="In YouTube, Instagram, X, WhatsApp or Photos, tap Share and choose Forward. It’ll be saved and sorted here."
+            title="Nothing saved yet"
+            body="In YouTube, Instagram, X, WhatsApp or Photos, tap Share and choose Adukku. It’ll be saved and sorted here."
             action={{ label: 'Add something', icon: 'add', onPress: () => setAddOpen(true) }}
           />
         }

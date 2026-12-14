@@ -60,7 +60,7 @@ export default function ImportScreen() {
   const showPreview = (scan: ImportScan) => {
     if (!scan.groups.length) {
       setPhase({ kind: 'start' });
-      setError('Nothing Forward can bring in was found in that file. Check the steps for that app, or try “Paste links”.');
+      setError('Nothing Adukku can bring in was found in that file. Check the steps for that app, or try “Paste links”.');
       return;
     }
     const groups = [...scan.groups].sort((a, b) => b.records.length - a.records.length);
@@ -85,12 +85,12 @@ export default function ImportScreen() {
       setError(
         e instanceof ImportTooLargeError
           ? 'That file is too big to read. In the app’s export, choose only your saved items and try again.'
-          : 'Forward couldn’t read that file. If it’s a ZIP, make sure it finished downloading.',
+          : 'Adukku couldn’t read that file. If it’s a ZIP, make sure it finished downloading.',
       );
     }
   };
 
-  // A file shared to Forward (WhatsApp "Export chat"…) is read straight away.
+  // A file shared to Adukku (WhatsApp "Export chat"…) is read straight away.
   const sharedRead = useRef(false);
   useEffect(() => {
     if (!shared || sharedRead.current) return;
@@ -100,7 +100,7 @@ export default function ImportScreen() {
       .then(showPreview)
       .catch(() => {
         setPhase({ kind: 'start' });
-        setError('Forward couldn’t read that file.');
+        setError('Adukku couldn’t read that file.');
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shared]);
@@ -183,7 +183,7 @@ export default function ImportScreen() {
               ))}
             </Section>
             <Txt variant="small" color={c.textMuted} style={{ marginTop: space.sm }}>
-              Forward never signs in to these apps and has no server: the file you choose is read on this phone and its temporary copy is
+              Adukku never signs in to these apps and has no server: the file you choose is read on this phone and its temporary copy is
               deleted right after. Links you bring in get their titles and pictures from the sites themselves, a few at a time.
             </Txt>
           </>
@@ -221,7 +221,7 @@ export default function ImportScreen() {
               <View style={[styles.barFill, { backgroundColor: c.accent, width: `${phase.total ? (100 * phase.done) / phase.total : 0}%` }]} />
             </View>
             <Txt variant="small" color={c.textSecondary} style={{ marginTop: space.sm }}>
-              Saving and sorting into folders. Keep Forward open.
+              Saving and sorting into folders. Keep Adukku open.
             </Txt>
           </View>
         ) : null}
@@ -235,7 +235,7 @@ export default function ImportScreen() {
               </Txt>
               <Txt variant="caption" color={c.textSecondary} style={{ textAlign: 'center', marginTop: 4 }}>
                 {[
-                  phase.result.duplicates ? `${phase.result.duplicates.toLocaleString('en-IN')} were already in Forward` : '',
+                  phase.result.duplicates ? `${phase.result.duplicates.toLocaleString('en-IN')} were already in Adukku` : '',
                   phase.result.failed ? `${phase.result.failed} couldn’t be saved` : '',
                 ]
                   .filter(Boolean)
@@ -244,7 +244,7 @@ export default function ImportScreen() {
               {phase.result.linkIds.length ? (
                 <Txt variant="small" color={c.textSecondary} style={{ textAlign: 'center', marginTop: space.sm }}>
                   Titles and pictures for {phase.result.linkIds.length.toLocaleString('en-IN')} links are being filled in, about one a
-                  second, while Forward is open.
+                  second, while Adukku is open.
                 </Txt>
               ) : null}
             </View>
@@ -254,7 +254,7 @@ export default function ImportScreen() {
                   tone="danger"
                   icon="trash-outline"
                   title="Now delete the passwords file"
-                  body="The CSV you exported holds every password in plain text. Delete it from Downloads / Files (and Recently deleted). Forward already removed its own copy."
+                  body="The CSV you exported holds every password in plain text. Delete it from Downloads / Files (and Recently deleted). Adukku already removed its own copy."
                 />
               </View>
             ) : null}
@@ -409,7 +409,7 @@ function Preview({
         style={{ marginTop: space.lg }}
       />
       <Txt variant="small" color={c.textMuted} style={{ marginTop: space.sm, textAlign: 'center' }}>
-        Things already in Forward are skipped, so importing the same file twice is safe.
+        Things already in Adukku are skipped, so importing the same file twice is safe.
       </Txt>
     </View>
   );

@@ -46,7 +46,7 @@ export const IMPORT_GUIDES: ImportGuide[] = [
       'Create the export, download the ZIP from the email and choose it here.',
     ],
     link: { label: 'Open Google Takeout', url: 'https://takeout.google.com/' },
-    note: 'Titles and pictures are filled in by Forward afterwards, a few at a time.',
+    note: 'Titles and pictures are filled in by Adukku afterwards, a few at a time.',
   },
   {
     app: 'maps',
@@ -92,7 +92,7 @@ export const IMPORT_GUIDES: ImportGuide[] = [
     steps: [
       'Open your chat with yourself (or any chat full of links).',
       'Tap the name at the top → Export chat → Without media.',
-      'Save the file (or share it to Forward) and choose it here.',
+      'Save the file (or share it to Adukku) and choose it here.',
     ],
     note: 'In a chat with other people, only the links are ticked at first; their messages stay out unless you tick them.',
   },

@@ -9,7 +9,7 @@ name: Android APK
 # - 64-bit ARM only (arm64-v8a), which covers almost every phone sold since 2019
 #   and halves the build time.
 # - Download it from the run page: Actions › Android APK › the latest run ›
-#   Artifacts › Forward-apk (a .zip with the .apk inside).
+#   Artifacts › Adukku-apk (a .zip with the .apk inside).
 
 on:
   workflow_dispatch:
@@ -63,10 +63,10 @@ jobs:
       - name: Name it
         run: |
           mkdir -p out
-          mv android/app/build/outputs/apk/release/app-release.apk "out/Forward-${GITHUB_SHA::7}.apk"
+          mv android/app/build/outputs/apk/release/app-release.apk "out/Adukku-${GITHUB_SHA::7}.apk"
           ls -l out
       - uses: actions/upload-artifact@v4
         with:
-          name: Forward-apk
+          name: Adukku-apk
           path: out/*.apk
           retention-days: 14

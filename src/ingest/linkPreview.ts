@@ -1,9 +1,9 @@
 import { detectSource, instagramCode, mapsPlaceName, youTubeId } from './urls';
 
 /**
- * Best-effort link previews. Forward only ever contacts the site the link
+ * Best-effort link previews. Adukku only ever contacts the site the link
  * points to (or that platform's public, key-less oEmbed endpoint). There is no
- * Forward server and no third-party preview API. Everything here may fail
+ * Adukku server and no third-party preview API. Everything here may fail
  * (offline, login walls, rate limits) and callers must treat the result as
  * optional.
  */
@@ -26,7 +26,7 @@ export interface PreviewOptions {
 }
 
 const USER_AGENT =
-  'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36 Forward/2.0';
+  'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36 Adukku/2.0';
 const MAX_HTML_CHARS = 400_000;
 
 async function fetchWithTimeout(

@@ -26,13 +26,13 @@ developer or anyone else, so the answer is still **no data collected**.
 Money (added December 2026): spending, income, part payments towards bills, money lent or
 borrowed, a monthly budget, tickets, important documents and birthdays the user adds all stay
 in the same encrypted vault. Bank and UPI messages are read only when the user pastes or shares
-them into Forward, with plain rules on the phone. Forward does **not** request `READ_SMS`,
+them into Adukku, with plain rules on the phone. Adukku does **not** request `READ_SMS`,
 `RECEIVE_SMS` or notification access, and no new Android permission was added. Contacts are never
 read: birthdays come in from a .vcf file the user picks. Still **no data collected**.
 
 "Ask an AI" and "Export as AI memory file" only hand text or a file to the system share sheet
 when the user taps Share; the user picks the receiving app. That is user-initiated sharing,
-not collection, and Forward contains no AI SDK and calls no AI service. "Smart answers on this
+not collection, and Adukku contains no AI SDK and calls no AI service. "Smart answers on this
 phone" (not yet enabled in builds) uses only the model built into the phone, on the device.
 Siri/Shortcuts actions and Android app shortcuts only open the app; nothing is indexed by the
 system.
@@ -44,7 +44,7 @@ Other Play declarations:
   review notes, say: "Create any 6-digit PIN on first launch."
 - **Target audience:** 18 and over is the simplest choice (the app stores cards and
   passwords); 13+ is also accurate.
-- **Financial features:** None. Forward stores card details the user types in. It does not
+- **Financial features:** None. Adukku stores card details the user types in. It does not
   process payments, lend, or move money.
 - **Permissions:** Internet, biometrics, vibrate, notifications (`POST_NOTIFICATIONS`, asked
   for only when the user sets a reminder or adds a bill) and `RECEIVE_BOOT_COMPLETED` (so scheduled reminders
@@ -61,7 +61,7 @@ Other Play declarations:
 
 ## App Store: export compliance
 
-Forward includes SQLCipher (AES-256). When App Store Connect asks:
+Adukku includes SQLCipher (AES-256). When App Store Connect asks:
 
 - "Does your app use encryption?" **Yes.**
 - It uses standard, published algorithms (AES, PBKDF2, HMAC-SHA512) and no proprietary ones.
@@ -72,8 +72,8 @@ confirm the answers for your own situation. This is a self-classification, not l
 ## Review notes (both stores)
 
 ```
-Forward has no account and no server. On first launch, choose any 6-digit PIN
+Adukku has no account and no server. On first launch, choose any 6-digit PIN
 (for example 271828). To test saving: open Safari or Chrome, tap Share, choose
-Forward (on iPhone it may be under "More" the first time). The item appears
+Adukku (on iPhone it may be under "More" the first time). The item appears
 in the app, sorted into a folder.
 ```

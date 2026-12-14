@@ -76,7 +76,7 @@ export default function ChangePasscodeScreen() {
   };
 
   const verifyWithDevice = async () => {
-    const r = await confirmDeviceOwner('Change your Forward passcode');
+    const r = await confirmDeviceOwner('Change your Adukku passcode');
     if (r === 'ok') setStep('create');
   };
 

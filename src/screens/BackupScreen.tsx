@@ -41,7 +41,7 @@ export default function BackupScreen() {
       uri = await exportBackup(password);
       const target = uri;
       await withAutoLockSuspended(() =>
-        Sharing.shareAsync(target, { mimeType: 'application/octet-stream', UTI: 'public.data', dialogTitle: 'Save your Forward backup' }),
+        Sharing.shareAsync(target, { mimeType: 'application/octet-stream', UTI: 'public.data', dialogTitle: 'Save your Adukku backup' }),
       );
       setPassword('');
       setConfirm('');
@@ -129,7 +129,7 @@ export default function BackupScreen() {
           <Card>
             <Txt variant="h3">Restore a backup</Txt>
             <Txt variant="caption" color={c.textSecondary} style={{ marginTop: space.xs, marginBottom: space.lg, lineHeight: 19 }}>
-              Adds everything from a Forward backup to this vault. Nothing you already have is removed, and restoring the same
+              Adds everything from an Adukku backup to this vault. Nothing you already have is removed, and restoring the same
               backup twice doesn’t create duplicates.
             </Txt>
             {file ? (

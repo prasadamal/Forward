@@ -123,7 +123,7 @@ export default function OccasionsScreen() {
             <EmptyState
               emoji="🎂"
               title="Never miss a birthday"
-              body="Add the people who matter, or bring birthdays in from a contacts file. Forward reminds you the day before. Nothing leaves this phone."
+              body="Add the people who matter, or bring birthdays in from a contacts file. Adukku reminds you the day before. Nothing leaves this phone."
               action={{ label: 'Add a birthday', icon: 'add', onPress: () => open('new') }}
             />
           ) : (
@@ -156,7 +156,7 @@ export default function OccasionsScreen() {
               );
             })
           )}
-          <Section footer="From Google Contacts (Export › vCard) or your phone’s Contacts app. Forward never asks for access to your contacts.">
+          <Section footer="From Google Contacts (Export › vCard) or your phone’s Contacts app. Adukku never asks for access to your contacts.">
             <ListRow title="Bring in from a contacts file" subtitle=".vcf file" icon="people-outline" chevron last onPress={() => void importContacts()} />
           </Section>
         </View>

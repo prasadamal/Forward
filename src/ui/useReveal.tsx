@@ -10,7 +10,7 @@ import { Sheet } from './Sheet';
 /**
  * Gate for showing secrets (card numbers, passwords). Uses Face ID /
  * fingerprint / device passcode; on phones without a screen lock it asks for
- * the Forward passcode instead. A successful check is remembered for a minute.
+ * the Adukku passcode instead. A successful check is remembered for a minute.
  */
 export function useReveal(reason: string) {
   const revealNeedsAuth = useVault(s => s.settings.revealNeedsAuth);
@@ -69,7 +69,7 @@ function PasscodePromptSheet({ visible, onDone }: { visible: boolean; onDone: (o
   };
 
   return (
-    <Sheet visible={visible} onClose={() => onDone(false)} title="Enter your Forward passcode" subtitle="Needed to show card numbers and passwords.">
+    <Sheet visible={visible} onClose={() => onDone(false)} title="Enter your Adukku passcode" subtitle="Needed to show card numbers and passwords.">
       <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
         {kind === 'pin' ? (
           <>

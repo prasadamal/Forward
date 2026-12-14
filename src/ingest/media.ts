@@ -265,7 +265,7 @@ function removeCacheDir(name: string): void {
 }
 
 /**
- * Removes every temporary file Forward may have left in its cache: decrypted
+ * Removes every temporary file Adukku may have left in its cache: decrypted
  * copies opened in other apps, downloaded preview images, exported backups and AI memory files.
  * Locking already clears these; this covers the app being killed (or crashing)
  * while the vault was open, which would otherwise leave decrypted files behind.

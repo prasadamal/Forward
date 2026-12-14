@@ -164,7 +164,7 @@ export default function SettingsScreen() {
             />
             <ListRow
               title="Block screenshots"
-              subtitle="Also hides Forward in the app switcher"
+              subtitle="Also hides Adukku in the app switcher"
               icon="phone-portrait-outline"
               switchValue={settings.blockScreenshots}
               onSwitch={async v => {
@@ -185,7 +185,7 @@ export default function SettingsScreen() {
 
           <Section
             title="Sorting"
-            footer="Link details come straight from the site you shared (for example YouTube’s own oEmbed service). Forward has no servers and never sees your data. Turn previews off to keep everything offline."
+            footer="Link details come straight from the site you shared (for example YouTube’s own oEmbed service). Adukku has no servers and never sees your data. Turn previews off to keep everything offline."
           >
             <ListRow
               title="Sort automatically"
@@ -220,7 +220,7 @@ export default function SettingsScreen() {
 
           <Section
             title="AI memory"
-            footer="Forward never sends anything to an AI service. A memory file is a Markdown file you can upload to a Claude or ChatGPT project. Cards, passwords, hidden items and the contents of photos and files are always left out."
+            footer="Adukku never sends anything to an AI service. A memory file is a Markdown file you can upload to a Claude or ChatGPT project. Cards, passwords, hidden items and the contents of photos and files are always left out."
           >
             <ListRow
               title="Export as AI memory file"
@@ -237,7 +237,7 @@ export default function SettingsScreen() {
               switchValue={settings.smartAnswers && aiStatus === 'available'}
               onSwitch={v => {
                 if (aiStatus !== 'available') {
-                  toast('This phone doesn’t have a built-in AI model Forward can use yet');
+                  toast('This phone doesn’t have a built-in AI model Adukku can use yet');
                   return;
                 }
                 void updateSettings({ smartAnswers: v });

@@ -8,7 +8,7 @@ export const VAULT_DB = 'vault.db';
 
 export class EncryptionUnavailableError extends Error {
   constructor() {
-    super('Database encryption (SQLCipher) is not available in this build. Use a Forward development or release build, not Expo Go.');
+    super('Database encryption (SQLCipher) is not available in this build. Use an Adukku development or release build, not Expo Go.');
     this.name = 'EncryptionUnavailableError';
   }
 }
