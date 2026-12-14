@@ -11,7 +11,7 @@ on:
     paths-ignore: ['**.md', 'docs/**', 'store/**', 'PROMPT_ME.txt']
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: web-${{ github.ref }}
@@ -52,3 +52,19 @@ jobs:
           name: web-smoke-screenshots
           path: web-smoke/*.png
           retention-days: 14
+      # The build and the test screenshots also go to the adukku-web-build branch (replaced on
+      # every push), so they can be fetched with plain git and copied to the ariyoo.app site.
+      - name: Save the build to the adukku-web-build branch
+        if: always() && github.event_name == 'push' && hashFiles('dist-web/index.html') != ''
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/build-branch
+          cp -r dist-web /tmp/build-branch/dist
+          mkdir -p /tmp/build-branch/smoke && cp web-smoke/*.png /tmp/build-branch/smoke/ 2>/dev/null || true
+          echo "Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA}" > /tmp/build-branch/README.md
+          cd /tmp/build-branch
+          git init -q -b adukku-web-build
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Web build of ${GITHUB_SHA::7} (${GITHUB_REF_NAME})"
+          git push -fq "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:adukku-web-build
