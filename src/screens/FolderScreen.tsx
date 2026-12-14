@@ -1,16 +1,17 @@
-import React, { useMemo, useState } from 'react';
-import { ActionSheetIOS, Alert, FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActionSheetIOS, Alert, FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { RouteProp, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { INBOX, PINNED, RootStackParamList, TRASH } from '../navigation/types';
 import { useVault } from '../store/vault';
 import { sortItems, useFolderCounts, useFolderTree } from '../store/selectors';
 import { childrenOf, getDescendantIds, pathLabel } from '../folders/tree';
-import { isWalletType, Item, ItemType } from '../types';
+import { FolderView, isWalletType, Item, ItemType } from '../types';
 import { radius, space, useTheme } from '../theme';
-import { Button, Chip, EmptyState, Header, IconButton, Screen, Txt } from '../ui/primitives';
-import { ItemRow } from '../ui/items';
+import { Button, Chip, EmptyState, Header, IconButton, IconName, ListRow, Screen, Section, Txt } from '../ui/primitives';
+import { ItemCompactRow, ItemRow, ItemTile } from '../ui/items';
+import { Sheet } from '../ui/Sheet';
 import { Breadcrumbs, FolderBubble, FolderChip, FolderPickerSheet } from '../ui/folders';
 import { AddSheet } from '../ui/AddSheet';
 import { toast } from '../ui/Toast';
@@ -20,6 +21,14 @@ import { shareMemoryFile } from '../memory/shareOut';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'Folder'>;
+
+const VIEWS: { key: FolderView; icon: IconName; label: string }[] = [
+  { key: 'tiles', icon: 'grid-outline', label: 'Tiles' },
+  { key: 'list', icon: 'list-outline', label: 'List' },
+  { key: 'compact', icon: 'reorder-four-outline', label: 'Compact' },
+];
+
+const TILE_GAP = space.md;
 
 const TYPE_FILTERS: { key: 'all' | ItemType; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -48,6 +57,12 @@ export default function FolderScreen() {
   const createFolder = useVault(s => s.createFolder);
   const deleteFolder = useVault(s => s.deleteFolder);
   const moveFolder = useVault(s => s.moveFolder);
+  const savedView = useVault(s => s.settings.folderView);
+  const updateSettings = useVault(s => s.updateSettings);
+  const view: FolderView = VIEWS.some(v => v.key === savedView) ? savedView : 'tiles';
+  const { width: screenWidth } = useWindowDimensions();
+  const tileWidth = Math.floor((screenWidth - space.lg * 2 - TILE_GAP) / 2);
+  const [menu, setMenu] = useState<{ label: string; destructive?: boolean; run: () => void }[] | null>(null);
 
   const folder = tree.byId.get(folderId);
   const isVirtual = folderId === INBOX || folderId === PINNED || folderId === TRASH;
@@ -59,6 +74,15 @@ export default function FolderScreen() {
   const selecting = selected.length > 0;
 
   const subfolders = folder ? childrenOf(tree, folder.id) : [];
+
+  // A folder Forward made by itself is removed once its last item moves out. Leave it rather than show "not found".
+  // Only while this screen is in front: "Delete folder" in the edit screen closes both screens itself.
+  const focused = useIsFocused();
+  const hadFolder = useRef(!!folder);
+  useEffect(() => {
+    if (folder) hadFolder.current = true;
+    else if (focused && hadFolder.current && !isVirtual && nav.canGoBack()) nav.goBack();
+  }, [folder, focused, isVirtual, nav]);
 
   const items = useMemo(() => {
     let list: Item[];
@@ -154,16 +178,14 @@ export default function FolderScreen() {
               {
                 text: 'Keep items',
                 onPress: async () => {
-                  await deleteFolder(folder.id, 'keep');
-                  nav.goBack();
+                  await deleteFolder(folder.id, 'keep'); // the screen closes itself once the folder is gone
                 },
               },
               {
                 text: 'Move items to Trash',
                 style: 'destructive',
                 onPress: async () => {
-                  await deleteFolder(folder.id, 'trash');
-                  nav.goBack();
+                  await deleteFolder(folder.id, 'trash'); // the screen closes itself once the folder is gone
                 },
               },
             ],
@@ -180,10 +202,8 @@ export default function FolderScreen() {
         i => actions[i]?.run(),
       );
     } else {
-      Alert.alert(folder.name, undefined, [
-        ...actions.map(a => ({ text: a.label, style: a.destructive ? ('destructive' as const) : ('default' as const), onPress: a.run })),
-        { text: 'Cancel', style: 'cancel' as const },
-      ]);
+      // Android dialogs show at most three buttons, so the menu is a sheet there.
+      setMenu(actions);
     }
   };
 
@@ -220,8 +240,11 @@ export default function FolderScreen() {
   return (
     <Screen>
       <FlatList
+        key={view === 'tiles' ? 'tiles' : 'rows'}
         data={shown}
         keyExtractor={i => i.id}
+        numColumns={view === 'tiles' ? 2 : 1}
+        columnWrapperStyle={view === 'tiles' ? { gap: TILE_GAP, paddingHorizontal: space.lg, marginBottom: TILE_GAP } : undefined}
         contentContainerStyle={{ paddingBottom: selecting ? 120 : 48 }}
         ListHeaderComponent={
           <View>
@@ -272,8 +295,10 @@ export default function FolderScreen() {
             ) : null}
 
             {items.length ? (
+              <View style={styles.toolbar}>
               <FlatList
                 horizontal
+                style={{ flex: 1 }}
                 data={TYPE_FILTERS.filter(f => f.key === 'all' || typeCounts.get(f.key))}
                 keyExtractor={f => f.key}
                 showsHorizontalScrollIndicator={false}
@@ -296,20 +321,42 @@ export default function FolderScreen() {
                   ) : null
                 }
               />
+              <View style={[styles.viewSwitch, { backgroundColor: c.surfaceAlt }]} accessibilityRole="radiogroup" accessibilityLabel="How items are shown">
+                {VIEWS.map(v => (
+                  <Pressable
+                    key={v.key}
+                    onPress={() => void updateSettings({ folderView: v.key })}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: view === v.key }}
+                    accessibilityLabel={v.label}
+                    hitSlop={4}
+                    style={[styles.viewBtn, view === v.key && { backgroundColor: c.surface }]}
+                  >
+                    <Ionicons name={v.icon} size={17} color={view === v.key ? c.text : c.textMuted} />
+                  </Pressable>
+                ))}
+              </View>
+              </View>
             ) : null}
           </View>
         }
-        renderItem={({ item }) => (
-          <View style={{ paddingHorizontal: space.lg }}>
-            <ItemRow
-              item={item}
-              folderLabel={relativeLabel(item)}
-              selected={selected.includes(item.id)}
-              onPress={() => (selecting ? toggleSelect(item.id) : nav.navigate('Item', { itemId: item.id }))}
-              onLongPress={() => toggleSelect(item.id)}
-            />
-          </View>
-        )}
+        renderItem={({ item }) => {
+          const onPress = () => (selecting ? toggleSelect(item.id) : nav.navigate('Item', { itemId: item.id }));
+          const onLongPress = () => toggleSelect(item.id);
+          const isSelected = selected.includes(item.id);
+          if (view === 'tiles') {
+            return <ItemTile item={item} width={tileWidth} selected={isSelected} onPress={onPress} onLongPress={onLongPress} />;
+          }
+          return (
+            <View style={{ paddingHorizontal: space.lg }}>
+              {view === 'compact' ? (
+                <ItemCompactRow item={item} selected={isSelected} onPress={onPress} onLongPress={onLongPress} />
+              ) : (
+                <ItemRow item={item} folderLabel={relativeLabel(item)} selected={isSelected} onPress={onPress} onLongPress={onLongPress} />
+              )}
+            </View>
+          );
+        }}
         ListEmptyComponent={
           folderId === TRASH ? (
             <EmptyState emoji="🗑️" title="Trash is empty" />
@@ -426,6 +473,24 @@ export default function FolderScreen() {
           onClose={() => setPicker(null)}
         />
       ) : null}
+      <Sheet visible={!!menu} onClose={() => setMenu(null)} title={folder?.name ?? title}>
+        <View style={{ paddingHorizontal: space.lg }}>
+          <Section>
+            {(menu ?? []).map((a, i, all) => (
+              <ListRow
+                key={a.label}
+                title={a.label}
+                destructive={a.destructive}
+                last={i === all.length - 1}
+                onPress={() => {
+                  setMenu(null);
+                  a.run();
+                }}
+              />
+            ))}
+          </Section>
+        </View>
+      </Sheet>
       <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} folderId={folder?.id} />
     </Screen>
   );
@@ -433,6 +498,9 @@ export default function FolderScreen() {
 
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg },
+  toolbar: { flexDirection: 'row', alignItems: 'center', paddingRight: space.lg },
+  viewSwitch: { flexDirection: 'row', borderRadius: radius.pill, padding: 3, gap: 2, marginLeft: space.sm },
+  viewBtn: { width: 32, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   rules: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -271,7 +271,11 @@ export interface VaultSettings {
   dismissedChecks: string[];
   /** Day of the month salary comes (1–31; 31 = the last day). 0 = guess from the last salary logged. */
   salaryDay: number;
+  /** How items inside a folder are laid out: 2-column tiles (default), slim rows, or one line each. */
+  folderView: FolderView;
 }
+
+export type FolderView = 'tiles' | 'list' | 'compact';
 
 export const DEFAULT_SETTINGS: VaultSettings = {
   autoLockSeconds: 60,
@@ -287,6 +291,7 @@ export const DEFAULT_SETTINGS: VaultSettings = {
   moneyCurrency: 'INR',
   dismissedChecks: [],
   salaryDay: 0,
+  folderView: 'tiles',
 };
 
 // ── Bills & subscriptions ────────────────────────────────────────────────

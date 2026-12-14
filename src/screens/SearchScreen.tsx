@@ -12,7 +12,9 @@ import { ChipKind, chipsOf, isStructured, parseQuery, QueryChip, searchVault, wi
 import { isShareableWithAI } from '../memory/contextPack';
 import { smartAnswer } from '../memory/onDeviceAI';
 import { radius, space, useTheme } from '../theme';
-import { Button, EmptyState, Screen, SearchField, Txt } from '../ui/primitives';
+import { Button, EmptyState, ListRow, Screen, SearchField, Section, Txt } from '../ui/primitives';
+import { dueLabel, formatMoney } from '../bills/plan';
+import { OCCASION_EMOJI, whenLabel } from '../occasions/plan';
 import { ItemRow } from '../ui/items';
 import { FolderRow } from '../ui/folders';
 
@@ -64,6 +66,22 @@ export default function SearchScreen() {
       .filter(f => normalizeText(`${f.name} ${f.keywords.join(' ')}`).includes(` ${q}`))
       .slice(0, 6);
   }, [query, tree]);
+
+  // Bills and birthdays live outside folders; "netflix" or "amma" should still find them.
+  const bills = useVault(s => s.bills);
+  const occasions = useVault(s => s.occasions);
+  const otherHits = useMemo(() => {
+    const words = normalizeText(query).trim().split(' ').filter(Boolean);
+    if (!words.length) return { bills: [], occasions: [] };
+    const hit = (text: string) => {
+      const hay = normalizeText(text);
+      return words.every(w => hay.includes(` ${w}`));
+    };
+    return {
+      bills: bills.filter(b => hit(`${b.name} ${b.service ?? ''} ${b.note}`)).slice(0, 4),
+      occasions: occasions.filter(o => hit(`${o.name} ${o.note}`)).slice(0, 4),
+    };
+  }, [query, bills, occasions]);
 
   const parsed = useMemo(() => parseQuery(query, Date.now()), [query]);
   const active = useMemo(() => removed.reduce(withoutChip, parsed), [parsed, removed]);
@@ -148,6 +166,36 @@ export default function SearchScreen() {
         </View>
       ) : null}
 
+      {otherHits.bills.length || otherHits.occasions.length ? (
+        <View style={{ marginBottom: space.md }}>
+          <Txt variant="label" color={c.textMuted} style={{ marginBottom: space.sm }}>
+            Bills and dates
+          </Txt>
+          <Section>
+            {[
+              ...otherHits.bills.map(b => ({
+                key: b.id,
+                title: b.name,
+                subtitle: `${b.amount != null ? `${formatMoney(b.amount, b.currency)} · ` : ''}${dueLabel(b, Date.now()).text}`,
+                icon: 'receipt-outline' as const,
+                emoji: undefined,
+                onPress: () => nav.navigate('BillEdit', { billId: b.id }),
+              })),
+              ...otherHits.occasions.map(o => ({
+                key: o.id,
+                title: o.name,
+                subtitle: whenLabel(o, Date.now()).text,
+                icon: undefined,
+                emoji: OCCASION_EMOJI[o.kind],
+                onPress: () => nav.navigate('Occasions'),
+              })),
+            ].map((r, i, all) => (
+              <ListRow key={r.key} title={r.title} subtitle={r.subtitle} icon={r.icon} emoji={r.emoji} chevron last={i === all.length - 1} onPress={r.onPress} />
+            ))}
+          </Section>
+        </View>
+      ) : null}
+
       {results.length ? (
         <View style={styles.itemsHeader}>
           <Txt variant="label" color={c.textMuted} style={{ flex: 1 }}>
@@ -196,7 +244,7 @@ export default function SearchScreen() {
           <ItemRow item={item} folderLabel={folderLabelFor(tree, item)} onPress={() => nav.navigate('Item', { itemId: item.id })} />
         )}
         ListEmptyComponent={
-          query.trim() && !folderHits.length ? (
+          query.trim() && !folderHits.length && !otherHits.bills.length && !otherHits.occasions.length ? (
             <EmptyState
               emoji="🔍"
               title="No matches"
