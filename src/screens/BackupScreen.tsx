@@ -90,7 +90,7 @@ export default function BackupScreen() {
   return (
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Header onBack={() => nav.goBack()} title="Backup" subtitle="Your vault never leaves this phone unless you export it." />
+        <Header onBack={() => nav.goBack()} title="Backup" subtitle={`Your vault never leaves this ${Platform.OS === 'web' ? 'device' : 'phone'} unless you export it.`} />
         <Scroll>
           <Card style={{ marginBottom: space.xl }}>
             <Txt variant="h3">Create an encrypted backup</Txt>

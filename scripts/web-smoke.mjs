@@ -109,7 +109,10 @@ async function run(name, browserType, device) {
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Choose backup file' }).click();
     await (await chooser).setFiles(backupPath);
-    const restorePass = page.locator('input[type="password"]').filter({ visible: true }).last();
+    await page.getByText(/backup\.adukku/).first().waitFor();
+    const visiblePasswords = page.locator('input[type="password"]').filter({ visible: true });
+    await page.waitForFunction(() => document.querySelectorAll('input[type="password"]').length >= 3);
+    const restorePass = visiblePasswords.last();
     await restorePass.click();
     await restorePass.pressSequentially('backup pass 2026', { delay: 10 });
     await page.getByRole('button', { name: 'Restore' }).click();
