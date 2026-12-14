@@ -6,7 +6,8 @@
 // 1. Copies the SQLite WebAssembly file from sql.js into public/ (served next to the app).
 // 2. Exports the app for the web with the /adukku base path.
 // 3. Checks the output has everything the page and the offline helper need.
-import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
@@ -24,7 +25,25 @@ const r = spawnSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir
 });
 if (r.status !== 0) process.exit(r.status ?? 1);
 
-const must = ['index.html', 'manifest.json', 'sw.js', 'register-sw.js', 'sql-wasm-browser.wasm', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+// Fonts and icons land in assets/node_modules/, which most .gitignore files skip and some hosts
+// won't serve. Move them to assets/pkg/ and point the code there, under a new bundle name.
+const nm = join(out, 'assets/node_modules');
+if (existsSync(nm)) {
+  renameSync(nm, join(out, 'assets/pkg'));
+  const jsDir = join(out, '_expo/static/js/web');
+  let html = readFileSync(join(out, 'index.html'), 'utf8');
+  for (const name of readdirSync(jsDir).filter(f => f.endsWith('.js'))) {
+    const code = readFileSync(join(jsDir, name), 'utf8').split(`${base}/assets/node_modules/`).join(`${base}/assets/pkg/`);
+    const hash = createHash('md5').update(code).digest('hex');
+    const renamed = name.replace(/-[0-9a-f]{32}\.js$/, `-${hash}.js`);
+    rmSync(join(jsDir, name));
+    writeFileSync(join(jsDir, renamed), code);
+    html = html.split(name).join(renamed);
+  }
+  writeFileSync(join(out, 'index.html'), html);
+}
+
+const must = ['assets/pkg', 'index.html', 'manifest.json', 'sw.js', 'register-sw.js', 'sql-wasm-browser.wasm', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const missing = must.filter(f => !existsSync(join(out, f)));
 if (missing.length) {
   console.error(`Missing from the web build: ${missing.join(', ')}`);
