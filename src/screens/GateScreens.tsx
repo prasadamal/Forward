@@ -20,7 +20,7 @@ export function BootScreen() {
 }
 
 function confirmErase(erase: () => Promise<void>) {
-  Alert.alert('Start fresh?', 'The unreadable vault on this phone will be deleted. You can restore a Forward backup file afterwards.', [
+  Alert.alert('Start fresh?', 'The unreadable vault on this phone will be deleted. You can restore an Adukku backup file afterwards.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Start fresh', style: 'destructive', onPress: () => void erase() },
   ]);
@@ -40,7 +40,7 @@ export function OrphanedScreen() {
           This vault belongs to another phone
         </Txt>
         <Txt variant="body" color={c.textSecondary} style={styles.body}>
-          Forward’s encryption key never leaves the phone it was created on, so a vault copied by a phone backup can’t be
+          Adukku’s encryption key never leaves the phone it was created on, so a vault copied by a phone backup can’t be
           opened here. To move your things, make an encrypted backup in Settings on the old phone and restore it on this one.
         </Txt>
         <Button title="Start fresh" onPress={() => confirmErase(eraseVault)} style={{ alignSelf: 'stretch', marginTop: space.xxl }} />
@@ -61,7 +61,7 @@ export function FailedScreen() {
           <Ionicons name="alert-circle-outline" size={30} color={c.danger} />
         </View>
         <Txt variant="title" style={styles.title}>
-          Forward couldn’t open your vault
+          Adukku couldn’t open your vault
         </Txt>
         <Txt variant="body" color={c.textSecondary} style={styles.body}>
           {failure ?? 'Something went wrong.'}

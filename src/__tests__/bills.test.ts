@@ -208,8 +208,8 @@ describe('bill notifications', () => {
     const list = billNotifications([b], NOW, false);
     expect(list.map(x => x.at)).toEqual([nine(2026, 12, 10), nine(2026, 12, 12)]);
     expect(list.map(x => x.body)).toEqual([
-      'A payment you track in Forward is due in 2 days.',
-      'A payment you track in Forward is due today.',
+      'A payment you track in Adukku is due in 2 days.',
+      'A payment you track in Adukku is due today.',
     ]);
     expect(list.every(x => x.identifier.startsWith(`${BILL_PREFIX}nf:`))).toBe(true);
     expect(list.map(x => x.body).join(' ')).not.toContain('Netflix');

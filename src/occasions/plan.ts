@@ -83,7 +83,7 @@ export function occasionNotifications(list: readonly Occasion[], now: number, sh
       if (at <= now) continue;
       const when = before === 0 ? 'today' : before === 1 ? 'tomorrow' : `in ${before} days`;
       const what = o.kind === 'birthday' ? 'birthday' : o.kind === 'anniversary' ? 'anniversary' : 'day';
-      const body = showDetails ? `${o.name}'s ${what} is ${when}.` : `A ${what} you track in Forward is ${when}.`;
+      const body = showDetails ? `${o.name}'s ${what} is ${when}.` : `A ${what} you track in Adukku is ${when}.`;
       out.push({ identifier: `${OCCASION_PREFIX}${o.id}:${at}:${hash(body)}`, occasionId: o.id, at, body });
     }
   }
@@ -102,7 +102,7 @@ export interface ParsedContactDate {
 
 /**
  * Birthdays and anniversaries from a contacts export (.vcf, from Google Contacts
- * or the phone's Contacts app). Forward never asks for access to contacts.
+ * or the phone's Contacts app). Adukku never asks for access to contacts.
  */
 export function parseVcf(text: string): ParsedContactDate[] {
   const out: ParsedContactDate[] = [];

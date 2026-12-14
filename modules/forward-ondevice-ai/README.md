@@ -1,6 +1,6 @@
 # forward-ondevice-ai (not switched on yet)
 
-A small local Expo module that lets Forward ask **the phone's own built-in AI model** for a
+A small local Expo module that lets Adukku ask **the phone's own built-in AI model** for a
 short answer above search results ("Smart answers on this phone" in Settings).
 
 - **iPhone:** Apple's Foundation Models framework (iOS 26 or later, Apple Intelligence on).

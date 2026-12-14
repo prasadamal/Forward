@@ -84,7 +84,7 @@ export default function PasswordHealthScreen() {
       <Header onBack={() => nav.goBack()} title="Password health" subtitle="Checked on this phone. Nothing is sent anywhere." />
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 64 }}>
         {!logins.length ? (
-          <EmptyState emoji="🔑" title="No passwords yet" body="Add or import your passwords and Forward will point out weak and reused ones." />
+          <EmptyState emoji="🔑" title="No passwords yet" body="Add or import your passwords and Adukku will point out weak and reused ones." />
         ) : state === 'denied' ? (
           <EmptyState emoji="🔒" title="Confirm it’s you" body="Passwords are checked only after you unlock them." action={{ label: 'Try again', onPress: () => void check() }} />
         ) : !report || state === 'checking' ? (

@@ -19,8 +19,8 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'MoneyPaste'>;
 
 /**
- * Paste bank and UPI messages (one or fifty), check what Forward read, add them
- * in one go. Read with plain rules on the phone; Forward doesn't read the SMS
+ * Paste bank and UPI messages (one or fifty), check what Adukku read, add them
+ * in one go. Read with plain rules on the phone; Adukku doesn't read the SMS
  * inbox itself.
  */
 export default function MoneyPasteScreen() {
@@ -117,7 +117,7 @@ export default function MoneyPasteScreen() {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 60 }}>
           <Txt variant="title">Bank messages</Txt>
           <Txt variant="caption" color={c.textSecondary} style={{ marginTop: 2, marginBottom: space.lg, fontWeight: '400' }}>
-            In your SMS app, long-press a bank or UPI message (or select many), copy, and paste here. Or share it to Forward. Card
+            In your SMS app, long-press a bank or UPI message (or select many), copy, and paste here. Or share it to Adukku. Card
             statements update that card’s bill. Read on this phone only.
           </Txt>
           <TextField

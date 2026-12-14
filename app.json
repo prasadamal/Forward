@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Forward",
+    "name": "Adukku",
     "slug": "forward",
     "scheme": "forward",
     "version": "2.0.0",
@@ -39,7 +39,14 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "Adukku",
+      "shortName": "Adukku",
+      "description": "Save anything. Find it sorted. Keep it safe.",
+      "themeColor": "#FFFFFF",
+      "backgroundColor": "#FFFFFF",
+      "bundler": "metro",
+      "output": "single"
     },
     "plugins": [
       [
@@ -51,19 +58,19 @@
       [
         "expo-secure-store",
         {
-          "faceIDPermission": "Forward uses Face ID to unlock your encrypted vault."
+          "faceIDPermission": "Adukku uses Face ID to unlock your encrypted vault."
         }
       ],
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Forward uses Face ID to unlock your encrypted vault."
+          "faceIDPermission": "Adukku uses Face ID to unlock your encrypted vault."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Forward lets you pick photos and videos to keep in your encrypted vault.",
+          "photosPermission": "Adukku lets you pick photos and videos to keep in your encrypted vault.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -100,7 +107,7 @@
         "./plugins/withShareExtensionDisplayName",
         {
           "targetName": "ForwardShare",
-          "displayName": "Forward"
+          "displayName": "Adukku"
         }
       ],
       "expo-video",

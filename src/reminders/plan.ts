@@ -28,7 +28,7 @@ const activeReminder = (item: Item): number | null =>
     : null;
 
 /**
- * What to schedule and cancel so the phone matches the vault. Only touches Forward's own reminder
+ * What to schedule and cancel so the phone matches the vault. Only touches Adukku's own reminder
  * notifications; anything without the prefix is left alone.
  */
 export function planReminderSync(items: Item[], scheduled: Scheduled[], now: number): SyncPlan {

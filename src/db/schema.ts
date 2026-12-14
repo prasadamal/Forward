@@ -172,7 +172,7 @@ export async function migrate(db: SQLDatabase): Promise<void> {
   const current = row?.user_version ?? 0;
   if (current > SCHEMA_VERSION) {
     throw new Error(
-      `This vault was created by a newer version of Forward (schema ${current}). Please update the app.`,
+      `This vault was created by a newer version of Adukku (schema ${current}). Please update the app.`,
     );
   }
   for (let v = current; v < SCHEMA_VERSION; v++) {

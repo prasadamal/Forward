@@ -1,7 +1,7 @@
 # forward-text-reader
 
 Tiny local Expo module used by `src/recognize/reader.ts` to read the words and QR codes in a
-shared screenshot, so Forward can offer "Looks like a card bill" or "Save this login to Wallet".
+shared screenshot, so Adukku can offer "Looks like a card bill" or "Save this login to Wallet".
 
 - **Android only.** Uses Google ML Kit's *bundled* text recognition (Latin script) and barcode
   scanning. The models ship inside the APK (about 6 MB together for arm64), so it works offline and

@@ -53,7 +53,7 @@ export default function FoldersScreen() {
             <Section>
               <ListRow
                 title="Inbox"
-                subtitle="Forwarded items that aren’t in a folder yet"
+                subtitle="Shared items that aren’t in a folder yet"
                 icon="file-tray-outline"
                 value={String(special.inbox)}
                 chevron
@@ -98,7 +98,7 @@ export default function FoldersScreen() {
           <EmptyState
             emoji="🗂️"
             title="Folders make themselves"
-            body="Forward something about Bangalore and a Bangalore folder appears — with Food, Places to Visit and more inside. You can also create your own."
+            body="Share something about Bangalore and a Bangalore folder appears — with Food, Places to Visit and more inside. You can also create your own."
             action={{ label: 'New folder', icon: 'add', onPress: () => nav.navigate('FolderEdit', { parentId: null }) }}
           />
         }

@@ -1,4 +1,4 @@
-/** Apps Forward knows how to read an export from. */
+/** Apps Adukku knows how to read an export from. */
 export type ImportApp =
   | 'instagram'
   | 'threads'
@@ -26,7 +26,7 @@ export interface ImportedLogin {
   notes?: string;
 }
 
-/** One thing found in an export, before it becomes a Forward item. */
+/** One thing found in an export, before it becomes an Adukku item. */
 export interface ImportRecord {
   kind: 'link' | 'note' | 'login' | 'secret';
   url?: string;

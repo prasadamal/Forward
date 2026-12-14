@@ -39,7 +39,7 @@ export function useAssistantLinks(ready: boolean): void {
       else navigationRef.navigate('Search', { query: link.name });
     } else {
       const preview = link.text.length > 160 ? `${link.text.slice(0, 160)}…` : link.text;
-      Alert.alert('Save to Forward?', preview, [
+      Alert.alert('Save to Adukku?', preview, [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Save',

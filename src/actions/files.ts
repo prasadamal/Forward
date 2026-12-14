@@ -1,7 +1,7 @@
 import { Share } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import * as Sharing from 'expo-sharing';
+import { shareFile } from './shareFile';
 import { IncomingFile, IncomingShare, Item } from '../types';
 import { withAutoLockSuspended } from '../security/autoLock';
 import { mimeFromName, baseName } from '../ingest/shareParser';
@@ -65,7 +65,7 @@ export async function shareItemOut(item: Item): Promise<void> {
       .openBlobAsFile(item.id, mime => item.meta.media?.fileName || `${item.title || 'forward'}.${mime.split('/')[1] ?? 'bin'}`);
     if (!opened) return;
     try {
-      await withAutoLockSuspended(() => Sharing.shareAsync(opened.uri, { mimeType: opened.mime, dialogTitle: item.title }));
+      await withAutoLockSuspended(() => shareFile(opened.uri, { mimeType: opened.mime, title: item.title }));
     } finally {
       deleteQuietly(opened.uri);
     }

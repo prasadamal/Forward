@@ -3,9 +3,9 @@ import { issuerOf, parseDate } from '../recognize/rules';
 import { guessCategory } from './categories';
 
 /**
- * Reads bank and UPI messages the person pastes or shares into Forward
+ * Reads bank and UPI messages the person pastes or shares into Adukku
  * ("Rs.499 debited from A/c XX1234 to swiggy@icici on 12-12-26 UPI Ref…").
- * Plain rules on the phone; nothing is sent anywhere, and Forward never reads
+ * Plain rules on the phone; nothing is sent anywhere, and Adukku never reads
  * the SMS inbox itself (that needs Google's special approval).
  */
 

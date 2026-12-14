@@ -59,7 +59,7 @@ describe('planReminderSync', () => {
     );
   });
 
-  it('never touches notifications that are not Forward reminders', () => {
+  it('never touches notifications that are not Adukku reminders', () => {
     const plan = planReminderSync([], [{ identifier: 'something-else', itemId: '', at: now + 1 }], now);
     expect(plan.cancel).toEqual([]);
   });

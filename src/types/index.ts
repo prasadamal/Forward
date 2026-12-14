@@ -1,5 +1,5 @@
 /**
- * Core data model for Forward.
+ * Core data model for Adukku.
  *
  * Everything the user forwards (links, notes, memes, files) and everything they
  * lock away (cards, logins, secrets) is an `Item`. Items live in any number of
@@ -328,7 +328,7 @@ export interface Bill {
   anchorDay: number;
   /** Remind this many days before the due date (0 = on the day only). */
   remindDays: number;
-  /** Paid automatically (card or UPI mandate): Forward marks it paid on the due date. */
+  /** Paid automatically (card or UPI mandate): Adukku marks it paid on the due date. */
   autopay: boolean;
   /** Wallet card this bill belongs to (credit card bills) or is paid with. */
   cardItemId?: string;
@@ -358,7 +358,7 @@ export interface BillPayment {
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
-/** A file handed to Forward by the OS share sheet or a picker. */
+/** A file handed to Adukku by the OS share sheet or a picker. */
 export interface IncomingFile {
   uri: string;
   mimeType: string;
@@ -379,7 +379,7 @@ export interface IncomingShare {
   /** Page description provided by the sending app (Safari on iOS). */
   description?: string;
   files: IncomingFile[];
-  /** 'share' = arrived from another app via the share sheet; 'app' = added inside Forward. */
+  /** 'share' = arrived from another app via the share sheet; 'app' = added inside Adukku. */
   origin?: 'share' | 'app';
   /** File straight into this folder instead of auto-sorting. */
   folderId?: string;

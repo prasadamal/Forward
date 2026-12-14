@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVault } from '../store/vault';
@@ -8,6 +8,7 @@ import { biometricLabel, BiometricSupport, capitalize, getBiometricSupport } fro
 import { radius, space, useTheme } from '../theme';
 import { Button, IconName, Screen, Scroll, TextField, Txt } from '../ui/primitives';
 import { PIN_LENGTH, PinDots, PinPad } from '../ui/PinPad';
+import { installHint } from '../platform/webInfo';
 
 type Step = 'welcome' | 'create' | 'confirm' | 'working' | 'biometrics' | 'done';
 
@@ -109,16 +110,20 @@ export default function OnboardingScreen() {
             <Ionicons name="paper-plane" size={34} color={c.onAccent} />
           </View>
           <Txt variant="largeTitle" style={{ marginTop: space.xl }}>
-            Forward
+            Adukku
           </Txt>
           <Txt variant="h3" color={c.textSecondary} style={{ marginTop: space.sm, fontWeight: '500' }}>
-            Forward anything. Find it sorted. Keep it safe.
+            Save anything. Find it sorted. Keep it safe.
           </Txt>
           <View style={{ marginTop: space.xxl, gap: space.xl }}>
             <Feature
               icon="share-outline"
               title="Share from any app"
-              body="YouTube, Instagram, X, WhatsApp, Photos, Files… tap Share, then Forward."
+              body={
+                Platform.OS === 'web'
+                  ? 'Copy a link from YouTube, Instagram or X and tap +. Photos, files and notes too.'
+                  : 'YouTube, Instagram, X, WhatsApp, Photos, Files… tap Share, then Adukku.'
+              }
             />
             <Feature
               icon="folder-open-outline"
@@ -133,7 +138,11 @@ export default function OnboardingScreen() {
             <Feature
               icon="lock-closed-outline"
               title="Private by design"
-              body="Everything stays encrypted on this phone. No account, no cloud, no tracking."
+              body={
+                Platform.OS === 'web'
+                  ? 'Everything stays encrypted on this device, inside this browser. No account, no cloud, no tracking.'
+                  : 'Everything stays encrypted on this phone. No account, no cloud, no tracking.'
+              }
             />
           </View>
           <View style={{ flex: 1, minHeight: space.xxl }} />
@@ -188,20 +197,28 @@ export default function OnboardingScreen() {
             You’re all set
           </Txt>
           <Txt variant="body" color={c.textSecondary} style={{ marginTop: space.sm }}>
-            Here’s how to forward something:
+            Here’s how to save something:
           </Txt>
           {error ? (
             <Txt variant="caption" color={c.warning} style={{ marginTop: space.md }}>
               {error}
             </Txt>
           ) : null}
+          {Platform.OS === 'web' ? (
+            <View style={{ gap: space.lg, marginTop: space.xl }}>
+              <Feature icon="phone-portrait-outline" title="1. Add it to your Home Screen" body={installHint()} />
+              <Feature icon="add-circle-outline" title="2. Copy a link, tap +" body="Or add a note, photo or file. Adukku sorts it into folders and keeps it encrypted." />
+              <Feature icon="cloud-download-outline" title="3. Back up now and then" body="Settings › Backup saves one encrypted file. Clearing this site’s data in the browser deletes the vault." />
+            </View>
+          ) : (
           <View style={{ gap: space.lg, marginTop: space.xl }}>
             <Feature icon="play-circle-outline" title="1. Find something you like" body="A video, reel, post, photo, meme or PDF — in any app." />
-            <Feature icon="share-social-outline" title="2. Tap Share" body="Then pick Forward. (On iPhone, tap More the first time to add it to your favourites.)" />
-            <Feature icon="sparkles-outline" title="3. That’s it" body="Forward saves it, sorts it into folders and keeps it encrypted." />
+            <Feature icon="share-social-outline" title="2. Tap Share" body="Then pick Adukku. (On iPhone, tap More the first time to add it to your favourites.)" />
+            <Feature icon="sparkles-outline" title="3. That’s it" body="Adukku saves it, sorts it into folders and keeps it encrypted." />
           </View>
+          )}
           <View style={{ flex: 1, minHeight: space.xxl }} />
-          <Button title="Open Forward" onPress={() => setOnboarding(false)} />
+          <Button title="Open Adukku" onPress={() => setOnboarding(false)} />
         </Scroll>
       </Screen>
     );

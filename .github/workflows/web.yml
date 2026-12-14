@@ -1,0 +1,70 @@
+name: Web version
+
+# Builds the web version (ariyoo.app/adukku) and tests it in Safari's and
+# Chrome's engines at phone size. The build is kept as an artifact for 14 days.
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main, 'claude/adukku-*']
+    paths-ignore: ['**.md', 'docs/**', 'store/**', 'PROMPT_ME.txt']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    # Playwright's browser packages are built for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Build the web version
+        run: npm run build:web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Adukku-web
+          path: dist-web
+          retention-days: 14
+      - name: Install browsers for the test
+        run: |
+          npm install --no-save playwright@1.66.0
+          npx playwright install --with-deps chromium webkit
+      - name: Test in iPhone and Android browsers
+        run: |
+          node scripts/serve-web.mjs &
+          sleep 1
+          node scripts/web-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-smoke-screenshots
+          path: web-smoke/*.png
+          retention-days: 14
+      # The build and the test screenshots also go to the adukku-web-build branch (replaced on
+      # every push), so they can be fetched with plain git and copied to the ariyoo.app site.
+      - name: Save the build to the adukku-web-build branch
+        if: always() && github.event_name == 'push' && hashFiles('dist-web/index.html') != ''
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/build-branch
+          cp -r dist-web /tmp/build-branch/dist
+          mkdir -p /tmp/build-branch/smoke && cp web-smoke/*.png /tmp/build-branch/smoke/ 2>/dev/null || true
+          echo "Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA}" > /tmp/build-branch/README.md
+          cd /tmp/build-branch
+          git init -q -b adukku-web-build
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Web build of ${GITHUB_SHA::7} (${GITHUB_REF_NAME})"
+          git push -fq "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:adukku-web-build

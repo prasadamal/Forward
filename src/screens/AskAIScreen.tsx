@@ -18,7 +18,7 @@ type Route = RouteProp<RootStackParamList, 'AskAI'>;
 
 /**
  * "Ask an AI about this": shows exactly what would leave the app before the
- * user shares or copies it. Nothing is sent by Forward itself.
+ * user shares or copies it. Nothing is sent by Adukku itself.
  */
 export default function AskAIScreen() {
   const { c } = useTheme();
@@ -89,7 +89,7 @@ export default function AskAIScreen() {
           <View style={[styles.note, { backgroundColor: c.accentSoft }]}>
             <Ionicons name="shield-checkmark-outline" size={18} color={c.accent} />
             <Txt variant="small" color={c.textSecondary} style={{ flex: 1, lineHeight: 17 }}>
-              Forward doesn’t send this anywhere. You choose the app (ChatGPT, Claude, Gemini or any other). Cards,
+              Adukku doesn’t send this anywhere. You choose the app (ChatGPT, Claude, Gemini or any other). Cards,
               passwords, hidden items and file contents are never included.
             </Txt>
           </View>

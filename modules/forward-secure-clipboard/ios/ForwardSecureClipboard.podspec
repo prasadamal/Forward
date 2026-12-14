@@ -1,9 +1,9 @@
 Pod::Spec.new do |s|
   s.name           = 'ForwardSecureClipboard'
   s.version        = '0.1.0'
-  s.summary        = 'Forward: copies secrets this-device-only, with an expiry.'
+  s.summary        = 'Adukku: copies secrets this-device-only, with an expiry.'
   s.description    = s.summary
-  s.author         = 'Forward'
+  s.author         = 'Adukku'
   s.homepage       = 'https://github.com/prasadamal/Forward'
   s.license        = { :type => 'MIT' }
   s.platforms      = { :ios => '15.1' }

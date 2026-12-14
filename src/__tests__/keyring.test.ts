@@ -146,9 +146,9 @@ describe('Keyring', () => {
     const key = await keyring.setup('482913', 'pin');
     expect(await keyring.unlockWithBiometrics('Unlock')).toEqual({ ok: false, reason: 'unavailable' });
     expect(await keyring.enableBiometrics(key, 'Enable')).toBe(true);
-    const result = await keyring.unlockWithBiometrics('Unlock Forward');
+    const result = await keyring.unlockWithBiometrics('Unlock Adukku');
     expect(result.ok && Buffer.from(result.key).equals(Buffer.from(key))).toBe(true);
-    expect(kv.prompts).toContain('Unlock Forward');
+    expect(kv.prompts).toContain('Unlock Adukku');
   });
 
   it('reports cancellation and invalidation of biometrics', async () => {

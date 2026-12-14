@@ -400,7 +400,7 @@ export default function EditItemScreen() {
                 autoCapitalize="characters"
                 autoCorrect={false}
                 error={errors.totp}
-                hint="When a site turns on two-step sign-in, tap “Can’t scan the QR code?” and paste the key here. Forward then shows the 6-digit codes, offline."
+                hint="When a site turns on two-step sign-in, tap “Can’t scan the QR code?” and paste the key here. Adukku then shows the 6-digit codes, offline."
               />
               <TextField
                 label="Notes (hidden)"

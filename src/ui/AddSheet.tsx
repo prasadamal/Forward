@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -22,7 +23,7 @@ interface Option {
   run: () => void | Promise<void>;
 }
 
-/** "Add to Forward": everything that can be added by hand, in one place. */
+/** "Add to Adukku": everything that can be added by hand, in one place. */
 export function AddSheet({ visible, onClose, folderId }: { visible: boolean; onClose: () => void; folderId?: string }) {
   const { c } = useTheme();
   const nav = useNavigation<Nav>();
@@ -46,7 +47,28 @@ export function AddSheet({ visible, onClose, folderId }: { visible: boolean; onC
     }
   };
 
+  // Web: no share sheet on iPhone, so pasting a copied link is the quick way in.
+  const paste = async () => {
+    let text = '';
+    try {
+      text = (await Clipboard.getStringAsync()).trim();
+    } catch {
+      text = '';
+    }
+    onClose();
+    if (!text) {
+      toast('Copy a link or some text first, then tap Paste', 'clipboard-outline');
+      return;
+    }
+    const share = { ...localShare([], folderId), text };
+    enqueueShare(share);
+    nav.navigate('Forwarded', { shareId: share.id });
+  };
+
   const forwarded: Option[] = [
+    ...(Platform.OS === 'web'
+      ? [{ key: 'paste', label: 'Paste', icon: 'clipboard' as IconName, color: '#C2410C', run: () => paste() }]
+      : []),
     { key: 'link', label: 'Link', icon: 'link', color: '#4DA3FF', run: () => edit('link') },
     { key: 'note', label: 'Note', icon: 'document-text', color: '#F5A524', run: () => edit('note') },
     { key: 'media', label: 'Photos & videos', icon: 'images', color: '#E85D9E', run: () => importFiles(pickMedia) },
@@ -101,7 +123,11 @@ export function AddSheet({ visible, onClose, folderId }: { visible: boolean; onC
   );
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Add to Forward" subtitle="Tip: the fastest way is Share → Forward from any app.">
+    <Sheet visible={visible} onClose={onClose} title="Add to Adukku" subtitle={
+        Platform.OS === 'web'
+          ? 'Tip: copy a link in any app, then tap Paste.'
+          : 'Tip: the fastest way is Share → Adukku from any app.'
+      }>
       <View style={{ paddingHorizontal: space.lg }}>
         <Txt variant="label" color={c.textMuted} style={styles.label}>
           Save

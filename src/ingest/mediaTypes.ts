@@ -1,6 +1,6 @@
 import { StoredBlob } from '../types';
 
-/** Largest file Forward stores (videos, PDFs, APKs…). */
+/** Largest file Adukku stores (videos, PDFs, APKs…). */
 export const MAX_FILE_BYTES = 500 * 1024 * 1024;
 /** Files up to this size are stored in one piece; bigger ones in PART_BYTES pieces. */
 export const INLINE_MAX_BYTES = 8 * 1024 * 1024;

@@ -3,9 +3,9 @@ const path = require('path');
 const { AndroidConfig, withAndroidManifest, withDangerousMod, withStringsXml } = require('expo/config-plugins');
 
 /**
- * Android App Shortcuts (long-press the Forward icon) plus an App Actions
- * capability, so launchers and Google's assistant can open Forward's search:
- *   forward://search            "Search Forward"
+ * Android App Shortcuts (long-press the Adukku icon) plus an App Actions
+ * capability, so launchers and Google's assistant can open Adukku's search:
+ *   forward://search            "Search Adukku"
  *   forward://search?q={name}   (actions.intent.GET_THING, if the assistant supports it)
  * The links are handled inside the app, after the lock screen. Nothing from the
  * vault is given to the system.
@@ -44,7 +44,7 @@ module.exports = function withAndroidShortcuts(config, { enabled = true } = {}) 
     cfg.modResults = AndroidConfig.Strings.setStringItem(
       [
         { $: { name: 'forward_shortcut_search_short', translatable: 'false' }, _: 'Search' },
-        { $: { name: 'forward_shortcut_search_long', translatable: 'false' }, _: 'Search Forward' },
+        { $: { name: 'forward_shortcut_search_long', translatable: 'false' }, _: 'Search Adukku' },
       ],
       cfg.modResults,
     );

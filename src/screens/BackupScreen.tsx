@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import * as Sharing from 'expo-sharing';
+import { shareFile } from '../actions/shareFile';
 import { useNavigation } from '@react-navigation/native';
 import { deleteExportedBackup, useVault } from '../store/vault';
 import { withAutoLockSuspended } from '../security/autoLock';
@@ -41,7 +41,7 @@ export default function BackupScreen() {
       uri = await exportBackup(password);
       const target = uri;
       await withAutoLockSuspended(() =>
-        Sharing.shareAsync(target, { mimeType: 'application/octet-stream', UTI: 'public.data', dialogTitle: 'Save your Forward backup' }),
+        shareFile(target, { mimeType: 'application/octet-stream', UTI: 'public.data', title: 'Save your Adukku backup' }),
       );
       setPassword('');
       setConfirm('');
@@ -90,7 +90,7 @@ export default function BackupScreen() {
   return (
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Header onBack={() => nav.goBack()} title="Backup" subtitle="Your vault never leaves this phone unless you export it." />
+        <Header onBack={() => nav.goBack()} title="Backup" subtitle={`Your vault never leaves this ${Platform.OS === 'web' ? 'device' : 'phone'} unless you export it.`} />
         <Scroll>
           <Card style={{ marginBottom: space.xl }}>
             <Txt variant="h3">Create an encrypted backup</Txt>
@@ -129,7 +129,7 @@ export default function BackupScreen() {
           <Card>
             <Txt variant="h3">Restore a backup</Txt>
             <Txt variant="caption" color={c.textSecondary} style={{ marginTop: space.xs, marginBottom: space.lg, lineHeight: 19 }}>
-              Adds everything from a Forward backup to this vault. Nothing you already have is removed, and restoring the same
+              Adds everything from an Adukku backup to this vault. Nothing you already have is removed, and restoring the same
               backup twice doesn’t create duplicates.
             </Txt>
             {file ? (

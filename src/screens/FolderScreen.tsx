@@ -75,7 +75,7 @@ export default function FolderScreen() {
 
   const subfolders = folder ? childrenOf(tree, folder.id) : [];
 
-  // A folder Forward made by itself is removed once its last item moves out. Leave it rather than show "not found".
+  // A folder Adukku made by itself is removed once its last item moves out. Leave it rather than show "not found".
   // Only while this screen is in front: "Delete folder" in the edit screen closes both screens itself.
   const focused = useIsFocused();
   const hadFolder = useRef(!!folder);
@@ -361,14 +361,14 @@ export default function FolderScreen() {
           folderId === TRASH ? (
             <EmptyState emoji="🗑️" title="Trash is empty" />
           ) : folderId === INBOX ? (
-            <EmptyState emoji="✨" title="All sorted" body="Everything you’ve forwarded is in a folder." />
+            <EmptyState emoji="✨" title="All sorted" body="Everything you’ve saved is in a folder." />
           ) : folderId === PINNED ? (
             <EmptyState emoji="📌" title="Nothing pinned" body="Pin things you want to find quickly from their detail page." />
           ) : subfolders.length ? null : (
             <EmptyState
               emoji="📭"
               title="Empty folder"
-              body="Forward things here from any app, or move items in from another folder."
+              body="Share things here from any app, or move items in from another folder."
               action={{ label: 'Add something', icon: 'add', onPress: () => setAddOpen(true) }}
             />
           )

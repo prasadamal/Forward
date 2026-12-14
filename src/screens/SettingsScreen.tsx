@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useNavigation } from '@react-navigation/native';
@@ -19,6 +19,9 @@ import { toast } from '../ui/Toast';
 import { sortItems, useFolderTree } from '../store/selectors';
 import { shareMemoryFile } from '../memory/shareOut';
 import { describeStatus, getOnDeviceStatus, OnDeviceStatus } from '../memory/onDeviceAI';
+import { installHint, isInstalledWebApp } from '../platform/webInfo';
+
+const WEB = Platform.OS === 'web';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -162,9 +165,10 @@ export default function SettingsScreen() {
               switchValue={settings.revealNeedsAuth}
               onSwitch={v => void updateSettings({ revealNeedsAuth: v })}
             />
+            {WEB ? null : (
             <ListRow
               title="Block screenshots"
-              subtitle="Also hides Forward in the app switcher"
+              subtitle="Also hides Adukku in the app switcher"
               icon="phone-portrait-outline"
               switchValue={settings.blockScreenshots}
               onSwitch={async v => {
@@ -172,6 +176,7 @@ export default function SettingsScreen() {
                 await applyScreenCapturePolicy(v);
               }}
             />
+            )}
             <ListRow
               title="Clear clipboard after"
               icon="clipboard-outline"
@@ -185,7 +190,7 @@ export default function SettingsScreen() {
 
           <Section
             title="Sorting"
-            footer="Link details come straight from the site you shared (for example YouTube’s own oEmbed service). Forward has no servers and never sees your data. Turn previews off to keep everything offline."
+            footer="Link details come straight from the site you shared (for example YouTube’s own oEmbed service). Adukku has no servers and never sees your data. Turn previews off to keep everything offline."
           >
             <ListRow
               title="Sort automatically"
@@ -204,6 +209,7 @@ export default function SettingsScreen() {
             />
           </Section>
 
+          {WEB ? null : (
           <Section
             title="Bills"
             footer="Bill reminders come a few days before and on the due day, at 9 am. Your lock screen isn’t private, so by default they only say “A payment is due tomorrow”."
@@ -217,10 +223,11 @@ export default function SettingsScreen() {
               last
             />
           </Section>
+          )}
 
           <Section
             title="AI memory"
-            footer="Forward never sends anything to an AI service. A memory file is a Markdown file you can upload to a Claude or ChatGPT project. Cards, passwords, hidden items and the contents of photos and files are always left out."
+            footer="Adukku never sends anything to an AI service. A memory file is a Markdown file you can upload to a Claude or ChatGPT project. Cards, passwords, hidden items and the contents of photos and files are always left out."
           >
             <ListRow
               title="Export as AI memory file"
@@ -228,8 +235,10 @@ export default function SettingsScreen() {
               icon="document-text-outline"
               value={exporting ? '…' : undefined}
               chevron
+              last={WEB}
               onPress={() => void exportMemory()}
             />
+            {WEB ? null : (
             <ListRow
               title="Smart answers on this phone"
               subtitle={describeStatus(aiStatus)}
@@ -237,16 +246,37 @@ export default function SettingsScreen() {
               switchValue={settings.smartAnswers && aiStatus === 'available'}
               onSwitch={v => {
                 if (aiStatus !== 'available') {
-                  toast('This phone doesn’t have a built-in AI model Forward can use yet');
+                  toast('This phone doesn’t have a built-in AI model Adukku can use yet');
                   return;
                 }
                 void updateSettings({ smartAnswers: v });
               }}
               last
             />
+            )}
           </Section>
 
-          <Section title="Back up" footer="Imports are read on this phone. Backups are a single encrypted file you keep wherever you like; use one to move to a new phone.">
+          {WEB ? (
+            <Section
+              title="On this device"
+              footer="Your vault lives in this browser, on this device only. Clearing this site’s data or the browser’s storage deletes it, so keep a backup file."
+            >
+              {isInstalledWebApp() ? (
+                <ListRow title="Installed on your Home Screen" icon="checkmark-circle-outline" last />
+              ) : (
+                <ListRow title="Add to Home Screen" subtitle={installHint()} icon="phone-portrait-outline" last />
+              )}
+            </Section>
+          ) : null}
+
+          <Section
+            title="Back up"
+            footer={
+              WEB
+                ? 'A backup is one encrypted file. Save it to Files or Drive, and restore it in Adukku on the web.'
+                : 'Imports are read on this phone. Backups are a single encrypted file you keep wherever you like; use one to move to a new phone.'
+            }
+          >
             <ListRow title="Back up or restore" icon="cloud-download-outline" chevron last onPress={() => nav.navigate('Backup')} />
           </Section>
 

@@ -306,13 +306,13 @@ export function billNotifications(bills: readonly Bill[], now: number, showDetai
       if (b.kind === 'trial') {
         body = showDetails
           ? `${b.name}: free trial ends ${when}. Cancel before then if you don't want to pay.`
-          : `A free trial you track in Forward ends ${when}.`;
+          : `A free trial you track in Adukku ends ${when}.`;
       } else if (b.autopay) {
-        body = showDetails ? `${b.name}${amount} will be charged ${when}.` : `A payment you track in Forward will be charged ${when}.`;
+        body = showDetails ? `${b.name}${amount} will be charged ${when}.` : `A payment you track in Adukku will be charged ${when}.`;
       } else {
-        body = showDetails ? `${b.name}${amount} is due ${when}.` : `A payment you track in Forward is due ${when}.`;
+        body = showDetails ? `${b.name}${amount} is due ${when}.` : `A payment you track in Adukku is due ${when}.`;
       }
-      const title = 'Forward';
+      const title = 'Adukku';
       out.push({ identifier: `${BILL_PREFIX}${b.id}:${m.at}:${hash(title + body)}`, billId: b.id, at: m.at, title, body });
     }
   }

@@ -18,8 +18,12 @@ import OnboardingScreen from './src/screens/OnboardingScreen';
 import LockScreen from './src/screens/LockScreen';
 import { BootScreen, FailedScreen, OrphanedScreen } from './src/screens/GateScreens';
 import { ToastHost } from './src/ui/Toast';
+import { AlertHost } from './src/ui/AlertHost';
+import { isWeb, setupPlatform } from './src/platform/setup';
 import { useTheme } from './src/theme';
 import { IncomingShare } from './src/types';
+
+setupPlatform();
 
 /** Opens the "Forwarded" sheet for the next queued share once the vault is open. */
 function useShowPendingShares(ready: boolean, navTick: number) {
@@ -98,6 +102,7 @@ function Shell() {
     <>
       {content}
       <ToastHost />
+      {isWeb ? <AlertHost /> : null}
     </>
   );
 }

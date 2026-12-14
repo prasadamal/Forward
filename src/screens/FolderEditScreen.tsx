@@ -143,7 +143,7 @@ export default function FolderEditScreen() {
           </Txt>
           <View style={[styles.rulesBox, { backgroundColor: c.surface, borderColor: c.border }]}>
             <Txt variant="caption" color={c.textSecondary}>
-              Forwarded items that mention any of these words are filed here automatically.
+              Shared items that mention any of these words are filed here automatically.
             </Txt>
             <View style={styles.chips}>
               {effectiveKeywords.map(k => (

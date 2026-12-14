@@ -1,4 +1,4 @@
-# Forward as your AI's memory
+# Adukku as your AI's memory
 
 *Design note, 8 December 2026. Plain-language version for the founder; technical details are
 at the end of each section.*
@@ -6,17 +6,17 @@ at the end of each section.*
 ## The idea in one paragraph
 
 Every AI company (OpenAI, Google, Apple, Anthropic) keeps "memory" about you inside its own
-assistant, and you can't take it with you. Forward already holds the things you care about:
-the reels, links, places and notes you saved, sorted by city and topic. So Forward can be the
+assistant, and you can't take it with you. Adukku already holds the things you care about:
+the reels, links, places and notes you saved, sorted by city and topic. So Adukku can be the
 memory **you** own and hand to whichever AI you like, when you like. It also gives people a
-reason to come back to what they saved, which is Forward's biggest risk ("people save a dozen
+reason to come back to what they saved, which is Adukku's biggest risk ("people save a dozen
 things and never reopen them").
 
 ## The rules this feature never breaks
 
-1. **No account, no server, no analytics.** Nothing here needs a Forward server.
-2. **Forward never calls an AI service.** Forward makes text; *you* choose where it goes, with
-   the normal share sheet, exactly like sharing a link. The only AI Forward itself can use is
+1. **No account, no server, no analytics.** Nothing here needs an Adukku server.
+2. **Adukku never calls an AI service.** Adukku makes text; *you* choose where it goes, with
+   the normal share sheet, exactly like sharing a link. The only AI Adukku itself can use is
    the model built into your phone, and only if you turn it on.
 3. **Wallet secrets never leave.** Cards, logins and secure notes are never included, and
    neither are items you marked hidden, items in the Trash, or the contents of photos, videos
@@ -38,7 +38,7 @@ things and never reopen them").
   it, a box for your question, and an **Exact text** tab showing word for word what would
   leave the phone.
 - Then **Share** (pick ChatGPT, Claude, Gemini, WhatsApp, anything), **Copy**, or **File**.
-- The text (a "Context Pack") starts with your question, tells the AI what Forward is and to
+- The text (a "Context Pack") starts with your question, tells the AI what Adukku is and to
   cite item titles, then lists each item: title, link, which app it came from, folder path
   (e.g. `Bangalore › Food`), tags, the date you saved it and the caption or note. About
   12,000 characters at most; if more didn't fit it says how many were left out.
@@ -48,7 +48,7 @@ things and never reopen them").
 
 - Settings › AI memory › Export as AI memory file (everything), or a folder's ⋯ menu (that
   folder and its subfolders).
-- Makes `forward-memory-<folder>-<date>.md`, which you can upload to a Claude Project or a
+- Makes `adukku-memory-<folder>-<date>.md`, which you can upload to a Claude Project or a
   ChatGPT Project so that assistant "remembers" what you saved. Same privacy rules; files can
   be much bigger (up to 400,000 characters).
 
@@ -56,7 +56,7 @@ things and never reopen them").
 
 - Type a sentence in Search: "cafés in Bangalore I saved last month", "that trek video from
   Instagram", "pdf from WhatsApp last week", "Hampta Pass reels".
-- Forward shows chips for what it understood (📍 Bangalore · 🍽️ Food · 🗓️ Last month). Tap a
+- Adukku shows chips for what it understood (📍 Bangalore · 🍽️ Food · 🗓️ Last month). Tap a
   chip to drop it. Plain words ("pottery wheel") work exactly as before.
 - It understands ~280 places and ~300 landmarks (reusing the sorting classifier), 13 topics,
   dates (today, yesterday, this/last week, month, year, "in October", "October 2025", "2025",
@@ -67,7 +67,7 @@ things and never reopen them").
 - *Technical:* `src/memory/query.ts`, 44 tests in `src/__tests__/query.test.ts`.
 
 **Full-text index (FTS5): deliberately not added.** The encrypted database on both phones
-does include FTS5. But Forward already decrypts and holds every item in memory while the vault
+does include FTS5. But Adukku already decrypts and holds every item in memory while the vault
 is open, and search runs there in a few milliseconds for thousands of items. An index would
 add a database migration to every existing vault and make new backups unreadable by older
 builds, for no speed or privacy gain today. Revisit if vaults grow past ~20,000 items or if
@@ -87,10 +87,10 @@ search moves into the database.
 
 ### 5. Phone assistants (built, needs a phone to test)
 
-- **iPhone (Siri, Shortcuts, Apple Intelligence):** "Search Forward", "Save to Forward" and
-  "Open folder in Forward". They only open Forward; the lock screen always comes first, and
+- **iPhone (Siri, Shortcuts, Apple Intelligence):** "Search Adukku", "Save to Adukku" and
+  "Open folder in Adukku". They only open Adukku; the lock screen always comes first, and
   "Save" asks you to confirm inside the app. Nothing about your vault is given to iOS.
-- **Android:** long-press the Forward icon › **Search**. The app also declares Google's
+- **Android:** long-press the Adukku icon › **Search**. The app also declares Google's
   "get thing" App Action (`forward://search?q=…`), which only works if Google's assistant
   still honours App Actions for the app.
 - **Android AppFunctions (Gemini) — not built.** Google's AppFunctions library (stable
@@ -103,16 +103,16 @@ search moves into the database.
 ## Not built yet
 
 - **"Visible to assistants" per folder** (putting a folder's item titles into Spotlight / the
-  Android index so Siri and Gemini can find them without opening Forward). It would put titles
+  Android index so Siri and Gemini can find them without opening Adukku). It would put titles
   outside the encrypted vault, so it needs its own switch per folder, off by default, never
   for wallet or hidden items, and an update to SECURITY.md, PRIVACY.md and the store forms
   first.
 
-## Phase 4: letting remote assistants read Forward on demand (decision needed)
+## Phase 4: letting remote assistants read Adukku on demand (decision needed)
 
 The dream: in Claude or ChatGPT you say "what cafés did I save in Goa?" and the assistant asks
-Forward directly, through a connector (the MCP standard), instead of you sharing a file. The
-hard part is that Claude and ChatGPT run in the cloud, and Forward has no server. Options:
+Adukku directly, through a connector (the MCP standard), instead of you sharing a file. The
+hard part is that Claude and ChatGPT run in the cloud, and Adukku has no server. Options:
 
 ### Option A: keep it to files and the share sheet (what exists now)
 
@@ -123,10 +123,10 @@ hard part is that Claude and ChatGPT run in the cloud, and Forward has no server
 
 ### Option B: desktop companion over local Wi-Fi
 
-- How: a small Forward app on your laptop runs a local MCP server for Claude Desktop, ChatGPT
+- How: a small Adukku app on your laptop runs a local MCP server for Claude Desktop, ChatGPT
   desktop or Cursor. Your phone pairs with it once (scan a QR code) and sends an encrypted
   copy of the shareable items over your home Wi-Fi, never through the internet.
-- Good: "live" answers in desktop assistants; still no Forward server; the phone stays the
+- Good: "live" answers in desktop assistants; still no Adukku server; the phone stays the
   source of truth; easy to explain ("your laptop asks your phone").
 - Bad: a second app to build, sign and support (Mac and Windows); only works in desktop
   assistants that allow local connectors, not in the phone apps or web versions; the laptop
@@ -147,8 +147,8 @@ hard part is that Claude and ChatGPT run in the cloud, and Forward has no server
 ### Option D: wait for the phone platforms
 
 - Apple Intelligence (App Intents, and on-screen awareness) and Android AppFunctions are
-  heading towards letting the phone's own assistant ask apps directly, on the phone. Forward
-  already has the first App Intents. When these open up, Forward's memory reaches the
+  heading towards letting the phone's own assistant ask apps directly, on the phone. Adukku
+  already has the first App Intents. When these open up, Adukku's memory reaches the
   assistant without any server.
 
 ### Recommendation

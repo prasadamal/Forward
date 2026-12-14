@@ -77,7 +77,7 @@ export function syncReminders(items: Item[]): Promise<void> {
         await Notifications.scheduleNotificationAsync({
           identifier: reminderId(r.itemId),
           content: {
-            title: 'Forward',
+            title: 'Adukku',
             // Deliberately vague: the lock screen and notification history are not private.
             body: 'You asked to be reminded about something you saved.',
             data: { kind: 'reminder', itemId: r.itemId, at: r.at },

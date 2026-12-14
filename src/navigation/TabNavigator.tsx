@@ -38,7 +38,7 @@ export default function TabNavigator() {
         },
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarLabel: 'Forward' }} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarLabel: 'Adukku' }} />
       <Tab.Screen name="Folders" component={FoldersScreen} />
       <Tab.Screen name="Bills" component={BillsScreen} />
       <Tab.Screen name="Wallet" component={WalletScreen} />

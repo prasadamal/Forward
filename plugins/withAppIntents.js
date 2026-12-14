@@ -3,8 +3,8 @@ const path = require('path');
 const { IOSConfig, withXcodeProject } = require('expo/config-plugins');
 
 /**
- * Adds Forward's App Intents (Siri, Shortcuts, Apple Intelligence) to the iOS app
- * target: "Search Forward", "Save to Forward" and "Open folder in Forward".
+ * Adds Adukku's App Intents (Siri, Shortcuts, Apple Intelligence) to the iOS app
+ * target: "Search Adukku", "Save to Adukku" and "Open folder in Adukku".
  * The intents only open forward:// links; see plugins/ios/ForwardAppIntents.swift.
  *
  * Turn off with ["./plugins/withAppIntents", { "enabled": false }] in app.json.

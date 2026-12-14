@@ -142,7 +142,7 @@ export default function LockScreen() {
           </View>
         ) : (
           <Txt variant="caption" color={c.textSecondary} style={{ marginTop: space.xs }}>
-            Forward is locked · {isPin ? 'enter your PIN' : 'enter your password'}
+            Adukku is locked · {isPin ? 'enter your PIN' : 'enter your password'}
           </Txt>
         )}
       </View>

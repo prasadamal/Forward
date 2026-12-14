@@ -29,7 +29,7 @@ describe('birthdays', () => {
     const n = occasionNotifications([occ({})], NOW, false);
     // The day-before reminder (13 Dec 9 am) has passed; the one on the day remains.
     expect(n).toHaveLength(1);
-    expect(n[0].body).toBe('A birthday you track in Forward is today.');
+    expect(n[0].body).toBe('A birthday you track in Adukku is today.');
     expect(occasionNotifications([occ({})], NOW, true)[0].body).toBe("Amma's birthday is today.");
   });
   it('reads a contacts file', () => {

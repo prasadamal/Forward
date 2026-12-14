@@ -1,6 +1,6 @@
 # Security design
 
-Forward keeps everything on the device, encrypted. There is no server, no account and no
+Adukku keeps everything on the device, encrypted. There is no server, no account and no
 telemetry, so the main questions are how data is protected at rest, while the app is in use,
 and when it leaves the device because you exported or shared it.
 
@@ -46,7 +46,7 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
   counter lives in secure storage, so restarting the app doesn't reset it.
 - **Secrets.** Card numbers, CVVs, PINs, passwords and secure notes live in a separate
   column. They are loaded only when you open the item and confirm with Face ID, fingerprint or
-  the device passcode, or with the Forward passcode on phones without a screen lock. Search
+  the device passcode, or with the Adukku passcode on phones without a screen lock. Search
   never touches them.
 - **Screens.** Screenshots and screen recording are blocked by default, and always on wallet
   and secret screens. iOS blurs the app-switcher snapshot; Android's `FLAG_SECURE` blanks
@@ -55,14 +55,14 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
   local module (`modules/forward-secure-clipboard`) marks the copy as sensitive on Android
   (`android.content.extra.IS_SENSITIVE`: hidden in the Android 13+ "copied" preview and not
   offered by keyboards) and on iOS writes it `localOnly` (no Universal Clipboard to a Mac or
-  iPad) with an expiry date, so iOS removes it even if Forward is closed.
+  iPad) with an expiry date, so iOS removes it even if Adukku is closed.
 - **Two-factor codes.** A login's two-factor key (TOTP setup key or `otpauth://` link) is kept
   in the secret column with the password and turned into codes on the phone
   (`src/wallet/totp.ts`, RFC 6238, tested against the RFC vectors). Earlier passwords (up to
   10) are kept in the same secret, never in searchable fields.
 - **Password health.** Passwords are decrypted only after you confirm it's you, checked on the
   phone (`src/wallet/health.ts`), and dropped again; the screen keeps only item ids and findings.
-- **Importing from other apps.** Forward never signs in to Instagram, Google or any other
+- **Importing from other apps.** Adukku never signs in to Instagram, Google or any other
   service. You choose a file you downloaded from them; it is read on the phone (ZIPs are
   unpacked as they stream, and only files that can hold saved items are opened), and the
   picker's temporary copy is deleted straight after, and again at the next launch if the app
@@ -79,8 +79,8 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
 - **OS backups.** Android `allowBackup` is off. iOS device backups may contain `vault.db` and
   `keyring.db`, but they can't be opened without the device-bound pepper. A vault restored
   this way onto a new phone is detected as "belongs to another phone"; move vaults with a
-  Forward backup instead.
-- **Link previews** (on by default, can be turned off): when you forward a link, Forward
+  Adukku backup instead.
+- **Link previews** (on by default, can be turned off): when you forward a link, Adukku
   fetches the title and thumbnail from that site or its public oEmbed endpoint (YouTube, X).
   That site learns that someone fetched the link, just as when you open it.
 - **Sharing out / opening files** decrypts the file (piece by piece for big files) to a
@@ -90,9 +90,9 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
   history) live in the same encrypted vault and go into encrypted backups. Only a card's
   vault id is linked, never its number. Bills are never put into Context Packs or AI memory
   files. Their reminders are local notifications scheduled on the phone; by default the text
-  is generic ("A payment you track in Forward is due tomorrow") because the lock screen is not
+  is generic ("A payment you track in Adukku is due tomorrow") because the lock screen is not
   private. Showing the name and amount is a setting, off by default.
-- **Ask an AI and AI memory files.** Forward never sends anything to an AI service. "Ask an
+- **Ask an AI and AI memory files.** Adukku never sends anything to an AI service. "Ask an
   AI" builds a Markdown text (a Context Pack) that you see in full before you share or copy
   it; "Export as AI memory file" writes the same kind of text to a `.md` file in the app cache,
   opens the share sheet, and deletes the file afterwards, again on lock and again at the next
@@ -105,7 +105,7 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
   Foundation Models, Gemini Nano). That runs on the phone; there is no cloud fallback.
 - **Assistant links** (`forward://search`, `forward://save`, `forward://folder`, used by Siri,
   Shortcuts and Android shortcuts) are acted on only after the vault is unlocked, can't read
-  anything back out of Forward, and "save" always asks for confirmation because any app or web
+  anything back out of Adukku, and "save" always asks for confirmation because any app or web
   page can open a link. Nothing from the vault is put into Spotlight or any other system
   index.
 
@@ -120,11 +120,34 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
   the cost of no recovery back door.
 - Data handed to the system share sheet, or opened in another app, is then that app's
   responsibility.
-- **No autofill yet.** Forward doesn't plug into Android Autofill or iOS Password AutoFill, so
+- **No autofill yet.** Adukku doesn't plug into Android Autofill or iOS Password AutoFill, so
   passwords are copied and pasted. That needs a native autofill service with its own unlock,
   and is planned separately.
 - Keyboards may still learn what you type in visible note fields; secret fields use
   password-style inputs or have suggestions turned off.
+
+## The web version
+
+The browser build (ariyoo.app/adukku) keeps the same model with browser parts:
+
+- **Vault:** SQLite (sql.js, WebAssembly) held in memory while unlocked. Every change is written
+  to IndexedDB as one blob, AES-256-GCM under the 256-bit vault key (imported as a
+  non-extractable WebCrypto key), a moment after the last change and whenever the page is hidden.
+- **Keyring:** the vault key encrypted with AES-256-GCM under a key derived from
+  HMAC(device key, passcode + pepper) with PBKDF2-SHA256 (600,000 rounds). The device key is a
+  non-extractable WebCrypto HMAC key stored in IndexedDB: page scripts can use it but can't read
+  it, so a copied keyring can't be attacked offline on its own. Someone with full access to the
+  browser profile on disk could still extract it, so a long password is stronger than a 6-digit
+  PIN on the web.
+- **No biometrics** (passcode only), **no screenshot blocking**, and decrypted files for viewing
+  or sharing are Blob URLs revoked after use and on lock.
+- **Content-Security-Policy** in the page: scripts and WebAssembly only from ariyoo.app, no
+  frames, no form posts. The service worker caches only the app's own files, never the vault.
+- **Backups** are `.adukku` files: the SQLite file encrypted with AES-256-GCM under
+  PBKDF2-SHA256 (600,000 rounds) of the backup password.
+- **Limits:** browser storage can be cleared by the user or, for sites not added to the Home
+  Screen, by Safari after weeks without use. A browser extension with access to the page can
+  read the open vault.
 
 ## Reporting a vulnerability
 

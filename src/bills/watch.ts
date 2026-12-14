@@ -6,7 +6,7 @@ import { serviceByKey, ServiceDef, WATCH_SERVICES } from './services';
 /**
  * "Want to watch": a list per streaming service. An item belongs to a service
  * when it was added to that list (`meta.watch`) or when it is a link from that
- * service's website (a Netflix link someone shared into Forward). Pure.
+ * service's website (a Netflix link someone shared into Adukku). Pure.
  */
 
 export function watchServiceOf(item: Item): string | undefined {

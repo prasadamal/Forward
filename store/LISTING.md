@@ -7,11 +7,11 @@ build (see `RELEASE_CHECKLIST.md`).
 
 | Field | Limit | Text |
 | --- | --- | --- |
-| Play: App name | 30 | Forward: Save Reels & Links |
+| Play: App name | 30 | Adukku: Save Reels & Links |
 | Play: Short description | 80 | Share anything in. It sorts itself by place and topic, encrypted on your phone. |
-| App Store: Name | 30 | Forward: Save Reels & Links |
+| App Store: Name | 30 | Adukku: Save Reels & Links |
 | App Store: Subtitle | 30 | Sorted, private, on your phone |
-| App Store: Promotional text | 170 | Share a reel, a link or a photo from any app. Forward files it by city and topic for you, inside an encrypted vault that never leaves your phone. |
+| App Store: Promotional text | 170 | Share a reel, a link or a photo from any app. Adukku files it by city and topic for you, inside an encrypted vault that never leaves your phone. |
 | App Store: Keywords | 100 | save,reels,links,bookmark,organize,folders,vault,private,notes,read later,travel,places,offline |
 
 Category: **Productivity** (both stores). Content rating: Everyone / 4+.
@@ -19,10 +19,10 @@ Category: **Productivity** (both stores). Content rating: Everyone / 4+.
 ## Full description (Play, also the App Store description)
 
 ```
-Forward anything. Find it sorted. Keep it safe.
+Save anything. Find it sorted. Keep it safe.
 
 You find a Bangalore food vlog on YouTube, a café on Instagram and an app recommendation on X.
-Share each one to Forward. All three land in Bangalore, filed under Food, Places to Visit and
+Share each one to Adukku. All three land in Bangalore, filed under Food, Places to Visit and
 Apps & Tech, no matter which app they came from.
 
 SHARE FROM ANY APP
@@ -30,7 +30,7 @@ Links, text, photos, GIFs, videos and files arrive through the normal share shee
 images at once.
 
 SORTED FOR YOU, ON YOUR PHONE
-Forward recognises about 280 cities, states and countries, 300 neighbourhoods, landmarks and
+Adukku recognises about 280 cities, states and countries, 300 neighbourhoods, landmarks and
 treks, and 13 topics such as Food, Places to Visit, Events, Shopping, Movies & Music and Memes.
 Sorting happens on your phone. No AI service, no account.
 
@@ -39,19 +39,19 @@ Nest folders without limit, keep an item in several folders, and let any folder 
 that mention its keywords.
 
 BILLS AND SUBSCRIPTIONS, NEVER LATE
-Netflix, rent, electricity, your credit card bill: add each in a few taps and Forward reminds
+Netflix, rent, electricity, your credit card bill: add each in a few taps and Adukku reminds
 you before it's due. One tap marks it paid and moves it to next month. Free trials warn you
 before they start charging, auto-pay bills tick themselves off, and you see what you spend a
 month. Every streaming subscription gets a "Want to watch" list.
 
 SEARCH IN YOUR OWN WORDS
-Type "cafés in Bangalore I saved last month" or "that trek video from Instagram". Forward
+Type "cafés in Bangalore I saved last month" or "that trek video from Instagram". Adukku
 understands the place, topic, app and date, on your phone, and shows what it understood.
 
 TAKE YOUR MEMORY TO ANY AI
 Turn a folder, a search or a few items into text you can read first, then share with ChatGPT,
 Claude, Gemini or any app you choose. Or export an AI memory file for a Claude or ChatGPT
-project. Forward never sends anything to an AI service itself, and cards, passwords and hidden
+project. Adukku never sends anything to an AI service itself, and cards, passwords and hidden
 items are never included.
 
 A PRIVATE VAULT
@@ -67,20 +67,20 @@ YOURS ONLY
 No account, no server, no analytics, no ads. Backups are one encrypted file that you keep
 wherever you like.
 
-Good to know: Instagram and Facebook don't show post captions to other apps. When Forward can't
+Good to know: Instagram and Facebook don't show post captions to other apps. When Adukku can't
 read a post it tells you, and a word or two ("Bangalore café") is enough to file it.
 ```
 
 ## What's new (first release)
 
 ```
-First release of Forward 2: share from any app, automatic sorting by place and topic,
+First release of Adukku: share from any app, automatic sorting by place and topic,
 an encrypted vault, and a wallet for cards, logins and secure notes.
 ```
 
 ## Screenshots to capture (in this order)
 
-1. Share sheet in Instagram or YouTube with Forward highlighted.
+1. Share sheet in Instagram or YouTube with Adukku highlighted.
 2. The "Forwarded" receipt showing "Filed in Bangalore › Food".
 3. Home with a few city folders.
 4. A folder open, showing mixed sources (YouTube, Instagram, X).

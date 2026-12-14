@@ -69,7 +69,7 @@ const page = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Forward privacy policy</title>
+<title>Adukku privacy policy</title>
 <style>
   body { font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: #15151c; background: #fff; margin: 0; }
   main { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
@@ -86,5 +86,5 @@ ${render(source)}
 
 mkdirSync(join(outDir, 'privacy'), { recursive: true });
 writeFileSync(join(outDir, 'privacy', 'index.html'), page);
-writeFileSync(join(outDir, 'index.html'), '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=privacy/"><title>Forward</title><a href="privacy/">Forward privacy policy</a>\n');
+writeFileSync(join(outDir, 'index.html'), '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=privacy/"><title>Adukku</title><a href="privacy/">Adukku privacy policy</a>\n');
 console.log(`Wrote ${join(outDir, 'privacy', 'index.html')}`);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, Linking, Platform, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useNavigation } from '@react-navigation/native';
@@ -9,11 +9,29 @@ import { Button, Card, Header, IconName, Screen, Scroll, Txt } from '../ui/primi
 /** Set `expo.extra.privacyPolicyUrl` in app.json once the policy is hosted (see PRIVACY.md). */
 const POLICY_URL = Constants.expoConfig?.extra?.privacyPolicyUrl as string | undefined;
 
+const WEB_SECTIONS: { icon: IconName; title: string; body: string }[] = [
+  {
+    icon: 'phone-portrait-outline',
+    title: 'Everything stays on this device',
+    body: 'Adukku on the web has no servers and no accounts. Your vault is stored in this browser on this device only. Nothing you save is uploaded, synced or seen by anyone else — including the people who make Adukku.',
+  },
+  {
+    icon: 'lock-closed-outline',
+    title: 'Encrypted at rest',
+    body: 'Your vault is encrypted with AES-256 before the browser stores it. The key is random and is itself locked by your passcode, stretched with PBKDF2 (600,000 rounds) and mixed with a device key the browser keeps but never hands out. A long password is safer than a 6-digit PIN here.',
+  },
+  {
+    icon: 'cloud-download-outline',
+    title: 'Keep a backup',
+    body: 'Clearing this site’s data, or the browser’s storage, deletes the vault. Add Adukku to your Home Screen so the browser keeps it, and save a backup file now and then (Settings › Back up).',
+  },
+];
+
 const SECTIONS: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'phone-portrait-outline',
     title: 'Everything stays on this phone',
-    body: 'Forward has no servers and no accounts. Nothing you save is uploaded, synced or seen by anyone else — including the people who make Forward.',
+    body: 'Adukku has no servers and no accounts. Nothing you save is uploaded, synced or seen by anyone else — including the people who make Adukku.',
   },
   {
     icon: 'lock-closed-outline',
@@ -33,17 +51,17 @@ const SECTIONS: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'download-outline',
     title: 'Importing from other apps',
-    body: 'Forward never signs in to Instagram, Google or any other app. You download your own data from them and choose the file; it is read on this phone and Forward deletes its temporary copy straight away. A passwords file holds everything in plain text, so delete it yourself once it’s imported.',
+    body: 'Adukku never signs in to Instagram, Google or any other app. You download your own data from them and choose the file; it is read on this phone and Adukku deletes its temporary copy straight away. A passwords file holds everything in plain text, so delete it yourself once it’s imported.',
   },
   {
     icon: 'globe-outline',
     title: 'What goes online',
-    body: 'Only link previews: when you forward or import a link, Forward asks that site, its image server or its public preview service (YouTube, X) for the title and thumbnail so it can sort it. Some apps, like Instagram, hide post details from anyone not logged in; a short note does the job instead. You can turn previews off in Settings; sorting then works from the text you share.',
+    body: 'Only link previews: when you forward or import a link, Adukku asks that site, its image server or its public preview service (YouTube, X) for the title and thumbnail so it can sort it. Some apps, like Instagram, hide post details from anyone not logged in; a short note does the job instead. You can turn previews off in Settings; sorting then works from the text you share.',
   },
   {
     icon: 'sparkles-outline',
     title: 'AI, only when you choose',
-    body: 'Forward never sends anything to an AI service. “Ask an AI” and AI memory files make text you see first and then share yourself, with any app you pick. Cards, passwords, hidden items and the contents of photos and files are never included. Siri, Shortcuts and Android shortcuts only open Forward, after the lock screen; nothing is added to your phone’s search index.',
+    body: 'Adukku never sends anything to an AI service. “Ask an AI” and AI memory files make text you see first and then share yourself, with any app you pick. Cards, passwords, hidden items and the contents of photos and files are never included. Siri, Shortcuts and Android shortcuts only open Adukku, after the lock screen; nothing is added to your phone’s search index.',
   },
   {
     icon: 'shield-checkmark-outline',
@@ -62,14 +80,17 @@ const SECTIONS: { icon: IconName; title: string; body: string }[] = [
   },
 ];
 
+const PHONE_ONLY = ['Everything stays on this phone', 'Encrypted at rest', 'Fingerprint & face unlock', 'Permissions', 'Secrets stay hidden'];
+const WEB_SHOWN = [...WEB_SECTIONS, ...SECTIONS.filter(s => !PHONE_ONLY.includes(s.title))];
+
 export default function PrivacyScreen() {
   const { c } = useTheme();
   const nav = useNavigation();
   return (
     <Screen>
-      <Header onBack={() => nav.goBack()} title="Privacy & security" subtitle="How Forward keeps your things yours." />
+      <Header onBack={() => nav.goBack()} title="Privacy & security" subtitle="How Adukku keeps your things yours." />
       <Scroll>
-        {SECTIONS.map(s => (
+        {(Platform.OS === 'web' ? WEB_SHOWN : SECTIONS).map(s => (
           <Card key={s.title} style={{ marginBottom: space.md }}>
             <View style={{ flexDirection: 'row', gap: space.md }}>
               <Ionicons name={s.icon} size={22} color={c.accent} />

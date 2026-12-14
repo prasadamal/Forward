@@ -15,7 +15,7 @@ async function ensureChannel(): Promise<void> {
   channelReady = true;
   await Notifications.setNotificationChannelAsync(CHANNEL, {
     name: 'Birthdays & anniversaries',
-    description: 'Reminders before birthdays and anniversaries you keep in Forward',
+    description: 'Reminders before birthdays and anniversaries you keep in Adukku',
     importance: Notifications.AndroidImportance.DEFAULT,
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
   });
@@ -45,7 +45,7 @@ export function syncOccasionReminders(list: Occasion[], details: boolean): Promi
         if (have.has(n.identifier)) continue;
         await Notifications.scheduleNotificationAsync({
           identifier: n.identifier,
-          content: { title: 'Forward', body: n.body, data: { kind: 'occasion', occasionId: n.occasionId } },
+          content: { title: 'Adukku', body: n.body, data: { kind: 'occasion', occasionId: n.occasionId } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.at, channelId: CHANNEL },
         });
       }
