@@ -92,7 +92,7 @@ async function run(name, browserType, device) {
   let backupPath = '';
   await step('makes an encrypted backup', async () => {
     await page.getByText('Settings', { exact: true }).filter({ visible: true }).last().click();
-    await page.getByText('On this device').waitFor();
+    await page.getByText('On this device', { exact: true }).first().waitFor();
     await shot('7-settings');
     await page.getByText('Back up or restore').click();
     const fields = page.locator('input[type="password"]');
