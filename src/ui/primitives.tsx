@@ -344,6 +344,8 @@ export function ListRow({
           onValueChange={onSwitch}
           trackColor={{ true: c.accent, false: c.borderStrong }}
           thumbColor="#FFFFFF"
+          // react-native-web colours the "on" thumb separately (teal by default).
+          {...({ activeThumbColor: '#FFFFFF' } as object)}
           accessibilityLabel={title}
         />
       ) : null}
