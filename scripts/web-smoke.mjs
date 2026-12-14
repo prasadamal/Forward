@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+// Browser test of the web build: sets up a vault, saves a note, reloads, unlocks,
+// makes a backup and restores it, on an iPhone-sized Safari engine and an
+// Android-sized Chrome engine. Screenshots go to web-smoke/.
+//
+//   node scripts/serve-web.mjs &   then   node scripts/web-smoke.mjs
+// Needs Playwright (CI installs it; it is not a project dependency).
+import { mkdirSync } from 'node:fs';
+import { chromium, devices, webkit } from 'playwright';
+
+const URL = process.env.ADUKKU_URL || 'http://localhost:4173/adukku/';
+const OUT = 'web-smoke';
+const PASSWORD = 'kerala sunrise 42';
+mkdirSync(OUT, { recursive: true });
+
+async function run(name, browserType, device) {
+  const browser = await browserType.launch();
+  const context = await browser.newContext({ ...devices[device], acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
+  page.on('console', m => {
+    if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+  });
+  const shot = n => page.screenshot({ path: `${OUT}/${name}-${n}.png` });
+  const step = async (label, fn) => {
+    try {
+      await fn();
+      console.log(`  ✓ ${label}`);
+    } catch (e) {
+      await shot(`FAILED-${label.replace(/\W+/g, '-')}`).catch(() => undefined);
+      throw new Error(`${name}: ${label}: ${e.message}\n${errors.join('\n')}`);
+    }
+  };
+  console.log(`${name} (${device})`);
+
+  await step('opens the welcome screen', async () => {
+    await page.goto(URL);
+    await page.getByText('Set up my vault').waitFor({ timeout: 60_000 });
+    await shot('1-welcome');
+  });
+  await step('creates a vault with a password', async () => {
+    await page.getByText('Set up my vault').click();
+    await page.getByText('Use a password instead').click();
+    await page.locator('input[type="password"]').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.locator('input[type="password"]').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create vault' }).click();
+    await page.getByText('You’re all set').waitFor({ timeout: 60_000 });
+    await shot('2-done');
+    await page.getByRole('button', { name: 'Open Adukku' }).click();
+    await page.getByText('Nothing saved yet').waitFor({ timeout: 30_000 });
+    await shot('3-home-empty');
+  });
+  await step('saves a note', async () => {
+    await page.getByRole('button', { name: 'Add something' }).last().click();
+    await page.getByText('Add to Adukku').waitFor();
+    await shot('4-add-sheet');
+    await page.getByText('Note', { exact: true }).click();
+    await page.getByPlaceholder(/Write anything/).fill('Masala dosa at Vidyarthi Bhavan, Bangalore');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByText(/Vidyarthi Bhavan/).first().waitFor({ timeout: 30_000 });
+    await page.waitForTimeout(500);
+    await shot('5-home-note');
+  });
+  await step('keeps the note after a reload and unlocks', async () => {
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await page.locator('input[type="password"]').waitFor({ timeout: 60_000 });
+    await shot('6-locked');
+    await page.locator('input[type="password"]').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await page.getByText(/Vidyarthi Bhavan/).first().waitFor({ timeout: 60_000 });
+  });
+  await step('wrong password is refused', async () => {
+    // Locked again by reloading; a wrong password must not open the vault.
+    await page.reload();
+    await page.locator('input[type="password"]').fill('not the password');
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await page.waitForTimeout(2500);
+    if (await page.getByText(/Vidyarthi Bhavan/).count()) throw new Error('vault opened with a wrong password');
+    await page.locator('input[type="password"]').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await page.getByText(/Vidyarthi Bhavan/).first().waitFor({ timeout: 60_000 });
+  });
+  let backupPath = '';
+  await step('makes an encrypted backup', async () => {
+    await page.getByText('Settings', { exact: true }).last().click();
+    await page.getByText('On this device').waitFor();
+    await shot('7-settings');
+    await page.getByText('Back up or restore').click();
+    const fields = page.locator('input[type="password"]');
+    await fields.nth(0).fill('backup pass 2026');
+    await fields.nth(1).fill('backup pass 2026');
+    const download = page.waitForEvent('download', { timeout: 60_000 });
+    await page.getByRole('button', { name: 'Create backup' }).click();
+    const file = await download;
+    backupPath = `${OUT}/${name}-backup.adukku`;
+    await file.saveAs(backupPath);
+    if (!file.suggestedFilename().endsWith('.adukku')) throw new Error(`file name ${file.suggestedFilename()}`);
+  });
+  await step('restores the backup (in-app alert shows)', async () => {
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Choose backup file' }).click();
+    await (await chooser).setFiles(backupPath);
+    await page.locator('input[type="password"]').last().fill('backup pass 2026');
+    await page.getByRole('button', { name: 'Restore' }).click();
+    await page.getByText('Backup restored').waitFor({ timeout: 60_000 });
+    await shot('8-restored');
+    await page.getByRole('button', { name: 'OK' }).click();
+  });
+
+  const serious = errors.filter(e => !/favicon|Download the React DevTools/.test(e));
+  if (serious.length) console.log(`  notes from the browser console:\n    ${serious.join('\n    ')}`);
+  await browser.close();
+}
+
+await run('iphone', webkit, 'iPhone 14');
+await run('android', chromium, 'Pixel 7');
+console.log('Web smoke test passed');

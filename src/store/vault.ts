@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, File, Paths } from 'expo-file-system';
 import {
   Bill,
   BlobKind,
@@ -35,7 +34,8 @@ import { paidThisCycle, settles } from '../money/plan';
 import { serviceByKey } from '../bills/services';
 import { watchServiceOf } from '../bills/watch';
 import { ensureReminderPermission } from '../reminders/notifications';
-import { exportBackup as writeBackup, importBackup as readBackup, MergeResult } from '../db/backup';
+import { MergeResult } from '../db/backup';
+import { deleteExportedBackup, readBackupFile, writeBackupFile } from '../db/backupFile';
 import { importLegacyData } from '../db/legacyImport';
 import { enrichLink, IngestDeps, IngestOutcome, ingestShare } from '../ingest/ingest';
 import { fetchLinkPreview } from '../ingest/linkPreview';
@@ -826,19 +826,13 @@ export const useVault = create<VaultStore>((set, get) => {
     // ── Backups ──
     exportBackup: async password => {
       const { repo } = getSession();
-      const dir = new Directory(Paths.cache, 'backups');
-      if (dir.exists) dir.delete();
-      dir.create({ intermediates: true, idempotent: true });
-      const date = new Date().toISOString().slice(0, 10);
-      const file = new File(dir, `Adukku-backup-${date}.forward`);
-      await repo.exclusive(db => writeBackup(db, password, file.uri));
-      return file.uri;
+      return writeBackupFile(repo.exclusive.bind(repo), password);
     },
 
     importBackup: async (uri, password) => {
       const { repo } = getSession();
       try {
-        const result = await repo.exclusive(db => readBackup(db, password, uri, Date.now()));
+        const result = await readBackupFile(repo.exclusive.bind(repo), password, uri, Date.now());
         await get().reload();
         set({ bills: await repo.listBills() });
         return result;
@@ -849,12 +843,4 @@ export const useVault = create<VaultStore>((set, get) => {
   };
 });
 
-/** Removes an exported backup file from the cache once it has been shared. */
-export function deleteExportedBackup(uri: string): void {
-  try {
-    const f = new File(uri);
-    if (f.exists) f.delete();
-  } catch {
-    // ignore
-  }
-}
+export { deleteExportedBackup };

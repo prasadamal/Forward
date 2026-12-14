@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, Linking, Platform, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useNavigation } from '@react-navigation/native';
@@ -8,6 +8,24 @@ import { Button, Card, Header, IconName, Screen, Scroll, Txt } from '../ui/primi
 
 /** Set `expo.extra.privacyPolicyUrl` in app.json once the policy is hosted (see PRIVACY.md). */
 const POLICY_URL = Constants.expoConfig?.extra?.privacyPolicyUrl as string | undefined;
+
+const WEB_SECTIONS: { icon: IconName; title: string; body: string }[] = [
+  {
+    icon: 'phone-portrait-outline',
+    title: 'Everything stays on this device',
+    body: 'Adukku on the web has no servers and no accounts. Your vault is stored in this browser on this device only. Nothing you save is uploaded, synced or seen by anyone else — including the people who make Adukku.',
+  },
+  {
+    icon: 'lock-closed-outline',
+    title: 'Encrypted at rest',
+    body: 'Your vault is encrypted with AES-256 before the browser stores it. The key is random and is itself locked by your passcode, stretched with PBKDF2 (600,000 rounds) and mixed with a device key the browser keeps but never hands out. A long password is safer than a 6-digit PIN here.',
+  },
+  {
+    icon: 'cloud-download-outline',
+    title: 'Keep a backup',
+    body: 'Clearing this site’s data, or the browser’s storage, deletes the vault. Add Adukku to your Home Screen so the browser keeps it, and save a backup file now and then (Settings › Back up).',
+  },
+];
 
 const SECTIONS: { icon: IconName; title: string; body: string }[] = [
   {
@@ -62,6 +80,9 @@ const SECTIONS: { icon: IconName; title: string; body: string }[] = [
   },
 ];
 
+const PHONE_ONLY = ['Everything stays on this phone', 'Encrypted at rest', 'Fingerprint & face unlock', 'Permissions', 'Secrets stay hidden'];
+const WEB_SHOWN = [...WEB_SECTIONS, ...SECTIONS.filter(s => !PHONE_ONLY.includes(s.title))];
+
 export default function PrivacyScreen() {
   const { c } = useTheme();
   const nav = useNavigation();
@@ -69,7 +90,7 @@ export default function PrivacyScreen() {
     <Screen>
       <Header onBack={() => nav.goBack()} title="Privacy & security" subtitle="How Adukku keeps your things yours." />
       <Scroll>
-        {SECTIONS.map(s => (
+        {(Platform.OS === 'web' ? WEB_SHOWN : SECTIONS).map(s => (
           <Card key={s.title} style={{ marginBottom: space.md }}>
             <View style={{ flexDirection: 'row', gap: space.md }}>
               <Ionicons name={s.icon} size={22} color={c.accent} />

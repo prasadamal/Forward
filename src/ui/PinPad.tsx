@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { space, useTheme } from '../theme';
@@ -51,6 +51,21 @@ export function PinPad({
     if (disabled || !value) return;
     onChange(value.slice(0, -1));
   };
+  // Web: digits and Backspace on a keyboard work too.
+  const keys = useRef({ press, back });
+  keys.current = { press, back };
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^[0-9]$/.test(e.key)) keys.current.press(e.key);
+      else if (e.key === 'Backspace') keys.current.back();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const rows = [
     ['1', '2', '3'],
     ['4', '5', '6'],

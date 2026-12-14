@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import * as Sharing from 'expo-sharing';
+import { shareFile } from '../actions/shareFile';
 import { useNavigation } from '@react-navigation/native';
 import { deleteExportedBackup, useVault } from '../store/vault';
 import { withAutoLockSuspended } from '../security/autoLock';
@@ -41,7 +41,7 @@ export default function BackupScreen() {
       uri = await exportBackup(password);
       const target = uri;
       await withAutoLockSuspended(() =>
-        Sharing.shareAsync(target, { mimeType: 'application/octet-stream', UTI: 'public.data', dialogTitle: 'Save your Adukku backup' }),
+        shareFile(target, { mimeType: 'application/octet-stream', UTI: 'public.data', title: 'Save your Adukku backup' }),
       );
       setPassword('');
       setConfirm('');

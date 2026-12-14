@@ -1,5 +1,5 @@
 import { Share } from 'react-native';
-import * as Sharing from 'expo-sharing';
+import { shareFile } from '../actions/shareFile';
 import type { Item } from '../types';
 import type { FolderTree } from '../folders/tree';
 import { withAutoLockSuspended } from '../security/autoLock';
@@ -30,10 +30,10 @@ export async function shareMemoryFile(
   const uri = writeMemoryFile(pack.text, memoryFileName(options.scope, now));
   try {
     await withAutoLockSuspended(() =>
-      Sharing.shareAsync(uri, {
+      shareFile(uri, {
         mimeType: 'text/markdown',
         UTI: 'net.daringfireball.markdown',
-        dialogTitle: 'Save or send your AI memory file',
+        title: 'Save or send your AI memory file',
       }),
     );
   } finally {

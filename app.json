@@ -39,7 +39,14 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "Adukku",
+      "shortName": "Adukku",
+      "description": "Save anything. Find it sorted. Keep it safe.",
+      "themeColor": "#FFFFFF",
+      "backgroundColor": "#FFFFFF",
+      "bundler": "metro",
+      "output": "single"
     },
     "plugins": [
       [

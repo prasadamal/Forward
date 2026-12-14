@@ -1,0 +1,53 @@
+name: Web version
+
+# Builds the web version (ariyoo.app/adukku) and tests it in Safari's and
+# Chrome's engines at phone size. The build is kept as an artifact for 14 days.
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main, 'claude/adukku-*']
+    paths-ignore: ['**.md', 'docs/**', 'store/**', 'PROMPT_ME.txt']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Build the web version
+        run: npm run build:web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Adukku-web
+          path: dist-web
+          retention-days: 14
+      - name: Install browsers for the test
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium webkit
+      - name: Test in iPhone and Android browsers
+        run: |
+          node scripts/serve-web.mjs &
+          sleep 1
+          node scripts/web-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-smoke-screenshots
+          path: web-smoke/*.png
+          retention-days: 14
