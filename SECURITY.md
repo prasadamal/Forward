@@ -126,6 +126,29 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
 - Keyboards may still learn what you type in visible note fields; secret fields use
   password-style inputs or have suggestions turned off.
 
+## The web version
+
+The browser build (ariyoo.app/adukku) keeps the same model with browser parts:
+
+- **Vault:** SQLite (sql.js, WebAssembly) held in memory while unlocked. Every change is written
+  to IndexedDB as one blob, AES-256-GCM under the 256-bit vault key (imported as a
+  non-extractable WebCrypto key), a moment after the last change and whenever the page is hidden.
+- **Keyring:** the vault key encrypted with AES-256-GCM under a key derived from
+  HMAC(device key, passcode + pepper) with PBKDF2-SHA256 (600,000 rounds). The device key is a
+  non-extractable WebCrypto HMAC key stored in IndexedDB: page scripts can use it but can't read
+  it, so a copied keyring can't be attacked offline on its own. Someone with full access to the
+  browser profile on disk could still extract it, so a long password is stronger than a 6-digit
+  PIN on the web.
+- **No biometrics** (passcode only), **no screenshot blocking**, and decrypted files for viewing
+  or sharing are Blob URLs revoked after use and on lock.
+- **Content-Security-Policy** in the page: scripts and WebAssembly only from ariyoo.app, no
+  frames, no form posts. The service worker caches only the app's own files, never the vault.
+- **Backups** are `.adukku` files: the SQLite file encrypted with AES-256-GCM under
+  PBKDF2-SHA256 (600,000 rounds) of the backup password.
+- **Limits:** browser storage can be cleared by the user or, for sites not added to the Home
+  Screen, by Safari after weeks without use. A browser extension with access to the page can
+  read the open vault.
+
 ## Reporting a vulnerability
 
 Please open a private security advisory on this GitHub repository rather than a public issue.

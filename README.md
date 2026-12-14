@@ -143,6 +143,33 @@ Checked against the store rules in force in October 2026:
 - **Listing.** "Adukku" is a common word, hard to rank or trademark. Consider a store title
   such as "Adukku: Save Reels & Links", and use screenshots from a real build.
 
+## Web version (iPhone and Android browsers)
+
+The same code also runs in a browser at **https://ariyoo.app/adukku/** (once it is put live).
+On an iPhone, open it in Safari and tap Share › **Add to Home Screen**; on Android, Chrome's
+menu › **Install app**. It then opens full screen like an app and works offline.
+
+- **Same privacy.** No account, no server. The vault is SQLite compiled to WebAssembly
+  (`sql.js`), kept in memory while unlocked and stored in the browser's IndexedDB as one
+  AES-256-GCM blob under the vault key. The vault key is locked by the passcode (PBKDF2-SHA256,
+  600,000 rounds, mixed with a non-extractable device key). See [SECURITY.md](SECURITY.md).
+- **What's different on the web.** No share sheet on iPhone (copy a link and tap **Paste** in the
+  + sheet; on Android the installed web app does appear in the share sheet), no scheduled
+  notifications (reminders and bills show under Due in the app), no Face ID / fingerprint
+  (passcode only), no screenshot blocking, files up to 25 MB, and most link previews are blocked
+  by the sites themselves. Clearing the site's data deletes the vault, so the web version
+  makes backup files (`.adukku`) that restore in the web version.
+- **Code.** Platform files ending in `.web.ts` replace the phone modules in the web build
+  (`src/db/vaultDatabase.web.ts`, `src/security/keyringNative.web.ts`, `src/ingest/media.web.ts`,
+  `src/db/backupFile.web.ts`, notifications, share intake…); browser helpers are in `src/web/`.
+  `public/` holds the page template, manifest (with an Android share target), offline service
+  worker and icons.
+- **Build.** `npm run build:web` writes `dist-web/` for the `/adukku` path. The **Web version**
+  workflow builds it on every push, tests it in WebKit (iPhone) and Chromium (Android) with
+  `scripts/web-smoke.mjs`, and keeps `dist-web` as an artifact. To publish, copy `dist-web/`
+  into `apps/corporate-web/adukku/` in the ariyoo-clone repo (Render serves ariyoo.app from
+  its `main`).
+
 ## Development
 
 ```bash

@@ -8,7 +8,7 @@
 # Adukku privacy policy
 
 **Effective date:** 9 December 2026
-**Applies to:** the Adukku app for iPhone and Android, published by Amal Prasad.
+**Applies to:** the Adukku app for iPhone and Android, and Adukku on the web (ariyoo.app/adukku), published by Amal Prasad.
 
 ## The short version
 
@@ -25,6 +25,16 @@ and subscriptions you track (names, amounts and due dates), the spending, income
 or borrowed you log, your monthly budget, tickets and important documents, and the birthdays and
 anniversaries you add. The encryption key is protected by your passcode and by your phone's secure
 hardware (the iOS Keychain or the Android Keystore). None of it is sent to us.
+
+## Adukku on the web
+
+Adukku on the web (https://ariyoo.app/adukku/) works the same way inside your browser. Your
+vault is encrypted (AES-256) and stored in that browser on that device only, using the
+browser's own storage. The page and its code come from ariyoo.app; after that, nothing you save
+is sent anywhere. The site keeps no logs of what you do in Adukku and sets no cookies. Clearing
+the site's data in your browser deletes the vault, so keep a backup file. The rest of this
+policy applies to the web version too; where it says "phone", read "this browser on this
+device".
 
 ## What leaves your phone, and when
 
