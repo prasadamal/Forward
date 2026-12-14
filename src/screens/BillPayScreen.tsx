@@ -39,7 +39,7 @@ export default function BillPayScreen() {
   const paid = bill ? paidThisCycle(bill, money) : 0;
   const left = bill ? leftToPay(bill, money) : undefined;
   const [amountText, setAmountText] = useState(left ? String(left) : '');
-  const [method, setMethod] = useState<PayMethod>(bill?.payMethod ?? (bill?.kind === 'card' ? 'upi' : 'upi'));
+  const [method, setMethod] = useState<PayMethod>(bill?.payMethod ?? 'upi');
   const [cardItemId, setCardItemId] = useState<string | undefined>(bill?.kind === 'card' ? undefined : bill?.cardItemId);
   const [yesterday, setYesterday] = useState(false);
   const [saving, setSaving] = useState(false);

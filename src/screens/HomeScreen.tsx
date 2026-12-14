@@ -17,6 +17,7 @@ import { dueLabel, dueSoon, formatMoney } from '../bills/plan';
 import { useBillDone } from '../bills/useBillDone';
 import { useToneColor } from '../ui/bills';
 import { formatReminder, reminderLists } from '../reminders/plan';
+import { paidThisCycle } from '../money/plan';
 import { expiringDocs, expiryStatus, splitTickets, ticketEmoji, ticketStatus } from '../wallet/tickets';
 import { OCCASION_EMOJI, upcoming as upcomingOccasions, whenLabel, yearsOn } from '../occasions/plan';
 
@@ -72,10 +73,10 @@ export default function HomeScreen() {
   const recent = useMemo(() => sortItems(items), [items]);
   // Tickets in the next 24 hours, birthdays today or tomorrow, documents running out within two weeks.
   const ticketsSoon = useMemo(
-    () => splitTickets(allItems, now).upcoming.filter(t => t.meta.ticket!.startsAt - now < 24 * 60 * 60 * 1000).slice(0, 2),
+    () => splitTickets(allItems, now).upcoming.filter(t => t.meta.ticket!.startsAt - now < 24 * 60 * 60 * 1000).slice(0, 1),
     [allItems, now],
   );
-  const datesSoon = useMemo(() => upcomingOccasions(occasions, now, 1).slice(0, 2), [occasions, now]);
+  const datesSoon = useMemo(() => upcomingOccasions(occasions, now, 1).slice(0, 1), [occasions, now]);
   const docsSoon = useMemo(() => expiringDocs(allItems, now, 14).slice(0, 1), [allItems, now]);
   const needsYou =
     inboxCount > 0 || billsDue.length > 0 || reminderRows.length > 0 || ticketsSoon.length > 0 || datesSoon.length > 0 || docsSoon.length > 0;
@@ -360,7 +361,11 @@ function BillNeed({
 }) {
   const { c } = useTheme();
   const due = dueLabel(bill, now);
-  const title = bill.amount ? `${bill.name} · ${formatMoney(bill.amount, bill.currency)}` : bill.name;
+  // A bill paid in part shows what's left.
+  const paid = useVault(s => (bill.amount ? paidThisCycle(bill, s.money) : 0));
+  const title = bill.amount
+    ? `${bill.name} · ${paid > 0 ? `${formatMoney(Math.max(0, bill.amount - paid), bill.currency)} left` : formatMoney(bill.amount, bill.currency)}`
+    : bill.name;
   return (
     <View style={[styles.need, { borderBottomColor: c.border }]}>
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${title}, ${due.text}`} style={styles.needMain}>

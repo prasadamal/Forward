@@ -49,7 +49,7 @@ import {
   readFileChunks,
   writeTempFileStreamed,
 } from '../ingest/media';
-import { autoFileItem, classifyInputFor } from '../organizer/fileItem';
+import { autoFileItem, classifyInputFor, pruneEmptyAutoFolders } from '../organizer/fileItem';
 import { buildTree, uniqueChildName } from '../folders/tree';
 import { folderColor } from '../constants/palette';
 import { clearPendingSecret } from '../security/clipboard';
@@ -521,9 +521,14 @@ export const useVault = create<VaultStore>((set, get) => {
 
     setItemFolders: async (id, folderIds) => {
       const { repo } = getSession();
+      const before = (await repo.getItem(id))?.folderIds ?? [];
       await repo.setItemFolders(id, folderIds);
       await repo.updateItem(id, { filing: 'manual' });
-      await refreshItem(id);
+      // A folder Forward made by itself ("Goa", "Recipes") goes away once its last item is moved out.
+      const dropped = before.filter(f => !folderIds.includes(f));
+      const removed = dropped.length ? await pruneEmptyAutoFolders(repo, dropped) : [];
+      if (removed.length) await get().reload();
+      else await refreshItem(id);
     },
 
     refileItem: async id => {
@@ -531,7 +536,9 @@ export const useVault = create<VaultStore>((set, get) => {
       const item = await repo.getItem(id);
       if (!item) return;
       await repo.updateItem(id, { filing: 'auto' });
-      await autoFileItem(repo, id, classifyInputFor(item));
+      const result = await autoFileItem(repo, id, classifyInputFor(item));
+      const dropped = item.folderIds.filter(f => !result.folderIds.includes(f));
+      if (dropped.length) await pruneEmptyAutoFolders(repo, dropped);
       await get().reload();
     },
 

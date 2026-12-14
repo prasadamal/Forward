@@ -69,7 +69,8 @@ export default function MoneyEditScreen() {
   const pickKind = (k: MoneyKind) => {
     setKind(k);
     if (!categoryTouched || !categoriesFor(k).some(x => x.key === category)) {
-      setCategory(k === 'income' ? 'salary' : k === 'expense' ? guessCategory(note, 'expense') === 'other' ? 'food' : guessCategory(note, 'expense') : 'people');
+      const guess = k === 'expense' || k === 'income' ? guessCategory(note, k) : 'people';
+      setCategory(guess !== 'other' ? guess : k === 'income' ? 'salary' : k === 'expense' ? 'food' : 'people');
     }
   };
 

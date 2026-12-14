@@ -9,7 +9,6 @@ import { formatDay, formatMoney, parseAmount } from '../bills/plan';
 import { categoryOf, methodLabel } from '../money/categories';
 import {
   balancesWithPeople,
-  billsLeftThisMonth,
   budgetStatus,
   cardCheck,
   dayHeading,
@@ -23,6 +22,7 @@ import { Button, Card, EmptyState, Header, IconButton, Screen, TextField, Txt } 
 import { Sheet } from '../ui/Sheet';
 import { BudgetBar, MoneyRow, MonthSwitcher, ShareBar } from '../ui/money';
 import { toast } from '../ui/Toast';
+import { MoneyCalendarCard } from '../ui/MoneyCalendar';
 import { MoneyEntry } from '../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -56,7 +56,6 @@ export default function MoneyScreen() {
   const budget = budgetStatus(settings.monthlyBudget, summary.spent, ym.y, ym.m, now);
   const days = useMemo(() => entriesByDay(money, ym.y, ym.m), [money, ym]);
   const people = useMemo(() => balancesWithPeople(money), [money]);
-  const toPay = useMemo(() => (isThisMonth ? billsLeftThisMonth(bills, money, now) : []), [bills, money, isThisMonth, now]);
   const checks = useMemo(
     () => bills.map(b => ({ bill: b, check: cardCheck(b, money, settings.dismissedChecks) })).filter(x => x.check),
     [bills, money, settings.dismissedChecks],
@@ -75,7 +74,6 @@ export default function MoneyScreen() {
     setShown(PAGE);
   };
 
-  const toPayTotal = toPay.filter(t => t.bill.currency === currency).reduce((s, t) => s + t.left, 0);
   const maxCat = summary.byCategory[0]?.amount ?? 0;
   let rendered = 0;
 
@@ -209,6 +207,8 @@ export default function MoneyScreen() {
             )}
           </View>
 
+          {isThisMonth ? <MoneyCalendarCard /> : null}
+
           {checks.map(({ bill, check }) => (
             <Card key={check!.key} style={{ marginTop: space.md, borderColor: c.warning, gap: space.sm }}>
               <Txt variant="bodyStrong">
@@ -252,41 +252,6 @@ export default function MoneyScreen() {
               </View>
             </Card>
           ))}
-
-          {toPay.length ? (
-            <View style={{ marginTop: space.xl }}>
-              <View style={styles.head}>
-                <Txt variant="label" color={c.textMuted}>
-                  Still to pay this month
-                </Txt>
-                {toPayTotal ? <Txt variant="caption">{formatMoney(Math.round(toPayTotal), currency)}</Txt> : null}
-              </View>
-              {toPay.slice(0, 4).map(t => (
-                <Pressable
-                  key={`${t.bill.id}:${t.dueAt}`}
-                  onPress={() => nav.navigate('BillPay', { billId: t.bill.id })}
-                  accessibilityRole="button"
-                  style={[styles.toPay, { borderBottomColor: c.border }]}
-                >
-                  <Txt variant="body" style={{ fontSize: 16 }}>
-                    {t.bill.emoji}
-                  </Txt>
-                  <Txt variant="body" numberOfLines={1} style={{ flex: 1 }}>
-                    {t.bill.name}
-                  </Txt>
-                  <Txt variant="small" color={c.textSecondary}>
-                    {formatDay(t.dueAt, now)}
-                  </Txt>
-                  <Txt variant="bodyStrong">{formatMoney(t.left, t.bill.currency)}</Txt>
-                </Pressable>
-              ))}
-              {toPay.length > 4 ? (
-                <Txt variant="small" color={c.textMuted} style={{ marginTop: space.xs }}>
-                  and {toPay.length - 4} more in Bills
-                </Txt>
-              ) : null}
-            </View>
-          ) : null}
 
           {people.length ? (
             <View style={{ marginTop: space.xl }}>

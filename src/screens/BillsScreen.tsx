@@ -15,6 +15,7 @@ import { Bill } from '../types';
 import { budgetStatus, monthSummary, MONTH_LONG } from '../money/plan';
 import { upcoming as upcomingOccasions, whenLabel } from '../occasions/plan';
 import { BudgetBar } from '../ui/money';
+import { MoneyCalendarCard } from '../ui/MoneyCalendar';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -93,6 +94,7 @@ export default function BillsScreen() {
               {month.count ? 'UPI, card and cash in one place · tap to see where it went' : 'Track UPI, card and cash spending, salary and money lent'}
             </Txt>
           </Pressable>
+          <MoneyCalendarCard />
 
           {!bills.length ? (
             <EmptyState
