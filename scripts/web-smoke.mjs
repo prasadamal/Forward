@@ -109,7 +109,9 @@ async function run(name, browserType, device) {
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Choose backup file' }).click();
     await (await chooser).setFiles(backupPath);
-    await page.locator('input[type="password"]').last().fill('backup pass 2026');
+    const restorePass = page.locator('input[type="password"]').filter({ visible: true }).last();
+    await restorePass.click();
+    await restorePass.pressSequentially('backup pass 2026', { delay: 10 });
     await page.getByRole('button', { name: 'Restore' }).click();
     await page.getByText('Backup restored').waitFor({ timeout: 60_000 });
     await shot('8-restored');
