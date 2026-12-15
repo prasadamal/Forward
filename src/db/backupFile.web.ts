@@ -1,4 +1,4 @@
-import { mergeFromAttached, MergeResult, MIN_BACKUP_PASSWORD, WrongBackupPasswordError } from './backup';
+import { BackupFormatError, mergeFromAttached, MergeResult, MIN_BACKUP_PASSWORD, WrongBackupPasswordError } from './backup';
 import { SCHEMA_VERSION } from './schema';
 import { SQLDatabase } from './types';
 import { WebSqlDatabase } from '../web/sqlite';
@@ -54,12 +54,26 @@ export async function writeBackupFile(exclusive: Exclusive, password: string): P
   return url;
 }
 
+function isWebBackup(bytes: Uint8Array): boolean {
+  return bytes.length >= MAGIC.length + 16 + 12 + 16 && MAGIC.every((b, i) => bytes[i] === b);
+}
+
+function formatError(name: string | undefined): BackupFormatError {
+  return new BackupFormatError(name && /\.forward$/i.test(name.trim()) ? 'phone-on-web' : 'not-a-backup');
+}
+
+/**
+ * Checks a chosen file before asking for its password, so a phone backup (or any
+ * other file) gets a clear message rather than "wrong password".
+ */
+export async function checkBackupFile(uri: string, name?: string): Promise<void> {
+  const bytes = new Uint8Array(await (await fetch(uri)).arrayBuffer());
+  if (!isWebBackup(bytes)) throw formatError(name);
+}
+
 export async function readBackupFile(exclusive: Exclusive, password: string, uri: string, now: number): Promise<MergeResult> {
   const bytes = new Uint8Array(await (await fetch(uri)).arrayBuffer());
-  const head = bytes.subarray(0, MAGIC.length);
-  if (bytes.length < MAGIC.length + 16 + 12 + 16 || !head.every((b, i) => b === MAGIC[i])) {
-    throw new WrongBackupPasswordError();
-  }
+  if (!isWebBackup(bytes)) throw formatError(undefined);
   const salt = bytes.subarray(MAGIC.length, MAGIC.length + 16);
   const iv = bytes.subarray(MAGIC.length + 16, MAGIC.length + 28);
   const data = bytes.subarray(MAGIC.length + 28);

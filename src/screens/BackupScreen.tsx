@@ -5,7 +5,8 @@ import { shareFile } from '../actions/shareFile';
 import { useNavigation } from '@react-navigation/native';
 import { deleteExportedBackup, useVault } from '../store/vault';
 import { withAutoLockSuspended } from '../security/autoLock';
-import { MIN_BACKUP_PASSWORD, WrongBackupPasswordError } from '../db/backup';
+import { BackupFormatError, MIN_BACKUP_PASSWORD, WrongBackupPasswordError } from '../db/backup';
+import { checkBackupFile } from '../db/backupFile';
 import { passwordStrength } from '../wallet/passwords';
 import { space, useTheme } from '../theme';
 import { Button, Card, Header, Screen, Scroll, TextField, Txt } from '../ui/primitives';
@@ -59,7 +60,14 @@ export default function BackupScreen() {
       DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false }),
     );
     if (result.canceled || !result.assets?.[0]) return;
-    setFile({ uri: result.assets[0].uri, name: result.assets[0].name });
+    const picked = { uri: result.assets[0].uri, name: result.assets[0].name };
+    try {
+      await checkBackupFile(picked.uri, picked.name);
+    } catch (e) {
+      Alert.alert('Can’t restore this file', e instanceof Error ? e.message : String(e));
+      return;
+    }
+    setFile(picked);
   };
 
   const doRestore = async () => {
@@ -76,7 +84,10 @@ export default function BackupScreen() {
           : 'Everything in this backup was already in your vault.',
       );
     } catch (e) {
-      if (e instanceof WrongBackupPasswordError) {
+      if (e instanceof BackupFormatError) {
+        Alert.alert('Can’t restore this file', e.message);
+        setFile(null);
+      } else if (e instanceof WrongBackupPasswordError) {
         Alert.alert('Can’t open backup', e.message);
       } else {
         Alert.alert('Restore failed', e instanceof Error ? e.message : String(e));

@@ -70,3 +70,28 @@ export async function requestPersistentStorage(): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Reads `key` and writes `value` in one storage transaction, but only when
+ * `accept` approves what is stored now. Two tabs can't interleave inside it.
+ * Resolves false (and writes nothing) when `accept` says no.
+ */
+export async function idbSetIf<T>(key: string, accept: (current: T | null) => boolean, value: unknown): Promise<boolean> {
+  const db = await open();
+  return new Promise<boolean>((resolve, reject) => {
+    const t = db.transaction(STORE, 'readwrite');
+    const store = t.objectStore(STORE);
+    let wrote = false;
+    const req = store.get(key);
+    req.onsuccess = () => {
+      const current = req.result === undefined ? null : (req.result as T);
+      if (accept(current)) {
+        store.put(value, key);
+        wrote = true;
+      }
+    };
+    t.oncomplete = () => resolve(wrote);
+    t.onerror = () => reject(t.error ?? new Error('Storage error'));
+    t.onabort = () => reject(t.error ?? new Error('Storage was full or blocked'));
+  });
+}

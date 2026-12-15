@@ -15,7 +15,8 @@ import {
   VaultSettings,
 } from '../types';
 import { BiometricUnlockResult, KeyringState, PasscodeKind, UnlockResult } from '../security/keyring';
-import { closeSession, eraseEverything, getSession, hasSession, keyring, openSession } from './session';
+import { closeSession, eraseEverything, getSession, hasSession, keyring, openSession, savePendingChanges } from './session';
+import { Alert } from 'react-native';
 import {
   BillPatch,
   FolderPatch,
@@ -251,6 +252,21 @@ async function watchFolderId(repo: VaultRepository, service: string): Promise<st
   return created.id;
 }
 
+/** Asks before locking when the latest changes couldn't be stored (web only). */
+function confirmLockWithoutSaving(): Promise<boolean> {
+  return new Promise(resolve => {
+    Alert.alert(
+      'Your latest changes aren’t saved yet',
+      'This browser didn’t let Adukku store them. If you lock now, they’ll be lost. Stay unlocked, and make a backup in Settings if it keeps happening.',
+      [
+        { text: 'Stay unlocked', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Lock anyway', style: 'destructive', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
+
 function describeError(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -396,6 +412,8 @@ export const useVault = create<VaultStore>((set, get) => {
 
     lock: async () => {
       if (get().status !== 'unlocked') return;
+      // Web: don't let locking throw away changes that couldn't be stored yet.
+      if (!(await savePendingChanges()) && !(await confirmLockWithoutSaving())) return;
       await clearPendingSecret();
       clearThumbCache();
       enrichQueue.length = 0;

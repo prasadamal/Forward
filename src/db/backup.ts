@@ -22,6 +22,20 @@ export class WrongBackupPasswordError extends Error {
   }
 }
 
+/** The chosen file is a backup this version of Adukku can't read, whatever the password. */
+export class BackupFormatError extends Error {
+  constructor(public readonly kind: 'phone-on-web' | 'web-on-phone' | 'not-a-backup') {
+    super(
+      kind === 'phone-on-web'
+        ? 'This is a backup from the Adukku phone app (a .forward file). The web version can’t open phone backups yet, so restore it in the phone app. Backups made here end in .adukku.'
+        : kind === 'web-on-phone'
+          ? 'This is a backup from Adukku on the web (a .adukku file). The phone app can’t open web backups yet, so restore it at ariyoo.app/adukku. Phone backups end in .forward.'
+          : 'This file isn’t an Adukku backup. Backups made on the web end in .adukku.',
+    );
+    this.name = 'BackupFormatError';
+  }
+}
+
 export function backupPassphrase(password: string): string {
   let normalized = password;
   try {
