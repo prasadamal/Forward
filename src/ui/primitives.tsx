@@ -17,6 +17,7 @@ import { SafeAreaView, Edge } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { radius, space, type, useTheme } from '../theme';
+import { WEB_TOP_ROOM } from '../platform/appWidth';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -62,6 +63,7 @@ export function Screen({
   return (
     <SafeAreaView edges={edges} style={[{ flex: 1, backgroundColor: c.bg }, style]}>
       <StatusBar style={dark ? 'light' : 'dark'} />
+      {WEB_TOP_ROOM > 0 && edges.includes('top') ? <View style={{ height: WEB_TOP_ROOM }} /> : null}
       {children}
     </SafeAreaView>
   );

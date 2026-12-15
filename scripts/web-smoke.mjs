@@ -52,6 +52,12 @@ async function run(name, browserType, device) {
     await page.getByText('Nothing saved yet').waitFor({ timeout: 30_000 });
     await shot('3-home-empty');
   });
+  if (page.viewportSize().width >= 600) {
+    await step('keeps the phone layout in a wide window', async () => {
+      const width = await page.evaluate(() => Math.round(document.body.getBoundingClientRect().width));
+      if (width !== 480) throw new Error(`app column is ${width}px wide, expected 480`);
+    });
+  }
   await step('saves a note', async () => {
     await page.getByRole('button', { name: 'Add something' }).last().click();
     await page.getByText('Add to Adukku').waitFor();
@@ -128,4 +134,5 @@ async function run(name, browserType, device) {
 
 await run('iphone', webkit, 'iPhone 14');
 await run('android', chromium, 'Pixel 7');
+await run('desktop', chromium, 'Desktop Chrome');
 console.log('Web smoke test passed');

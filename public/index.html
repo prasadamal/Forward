@@ -27,6 +27,17 @@
       #root { display: flex; height: 100%; flex: 1; }
       /* Text fields draw their own border, as in the phone app. */
       input:focus, textarea:focus { outline: none; }
+      /* On a wide window (a computer or tablet), show the app as a phone-width column
+         on a warm page, like the design previews. The transform keeps sheets and
+         dialogs inside the column. Keep 600/480 in step with src/platform/appWidth.ts. */
+      @media (min-width: 600px) {
+        html { height: 100%; background: #F5F3F0; }
+        body { box-sizing: border-box; max-width: 480px; margin: 0 auto; transform: translateZ(0); border-left: 1px solid #ECE8E3; border-right: 1px solid #ECE8E3; box-shadow: 0 20px 60px rgba(26, 23, 20, 0.08); }
+      }
+      @media (min-width: 600px) and (prefers-color-scheme: dark) {
+        html { background: #0F0D0B; }
+        body { border-color: #352E27; }
+      }
     </style>
   </head>
   <body>

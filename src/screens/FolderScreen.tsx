@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActionSheetIOS, Alert, FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActionSheetIOS, Alert, FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -18,6 +18,7 @@ import { toast } from '../ui/Toast';
 import { folderListText } from '../share/folderList';
 import { withAutoLockSuspended } from '../security/autoLock';
 import { shareMemoryFile } from '../memory/shareOut';
+import { useAppWidth } from '../platform/appWidth';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'Folder'>;
@@ -60,7 +61,7 @@ export default function FolderScreen() {
   const savedView = useVault(s => s.settings.folderView);
   const updateSettings = useVault(s => s.updateSettings);
   const view: FolderView = VIEWS.some(v => v.key === savedView) ? savedView : 'tiles';
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth } = useAppWidth();
   const tileWidth = Math.floor((screenWidth - space.lg * 2 - TILE_GAP) / 2);
   const [menu, setMenu] = useState<{ label: string; destructive?: boolean; run: () => void }[] | null>(null);
 
