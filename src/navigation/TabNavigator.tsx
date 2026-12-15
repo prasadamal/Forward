@@ -26,6 +26,8 @@ export default function TabNavigator() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
+        // Keep labels under the icons, as on the phone, even in a wide browser window.
+        tabBarLabelPosition: 'below-icon',
         tabBarActiveTintColor: c.accent,
         tabBarInactiveTintColor: c.textMuted,
         tabBarStyle: { backgroundColor: c.tabBar, borderTopColor: c.border, borderTopWidth: 1, elevation: 0, shadowOpacity: 0 },

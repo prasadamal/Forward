@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -13,6 +13,7 @@ import { deleteQuietly } from '../ingest/media';
 import { shareItemOut } from '../actions/files';
 import { space } from '../theme';
 import { IconButton, Txt } from '../ui/primitives';
+import { useAppWidth } from '../platform/appWidth';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -34,7 +35,7 @@ export function ImageViewerScreen() {
   const { itemId } = useRoute<RouteProp<RootStackParamList, 'ImageViewer'>>().params;
   const item = useItem(itemId);
   const uri = useImageUri(itemId, 'original');
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useAppWidth();
   return (
     <SafeAreaView style={styles.dark}>
       <StatusBar style="light" />
