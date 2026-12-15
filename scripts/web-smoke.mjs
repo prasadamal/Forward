@@ -168,6 +168,7 @@ async function run(name, browserType, device) {
     await other.goto(URL);
     await unlock(other);
     await other.getByText(/already open in another tab/).first().waitFor({ timeout: 60_000 });
+    if (await other.getByText('Erase and start fresh').count()) throw new Error('offers to erase a vault that is open in another tab');
     await other.screenshot({ path: `${OUT}/${name}-10-second-tab.png` });
     await other.close();
   });

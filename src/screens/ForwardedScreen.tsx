@@ -22,6 +22,7 @@ import { RecognitionSheet } from '../ui/RecognitionSheet';
 import { canReadPictures, recognizePicture } from '../recognize/reader';
 import { AnyRecognition } from '../recognize/everything';
 import { readMessages } from '../money/messages';
+import { whenSaved } from '../web/saveState';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'Forwarded'>;
@@ -166,7 +167,12 @@ export default function ForwardedScreen() {
     const run = () => {
       takeShare(share.id);
       processShare(share)
-        .then(o => {
+        .then(async o => {
+          // Web: only say Saved once the browser has really stored it.
+          if (!(await whenSaved())) {
+            setFailed('This browser didn’t store it yet. Adukku keeps trying while it’s open, and tells you once it’s stored.');
+            return;
+          }
           setOutcomes(o);
           if (o.some(x => x.status === 'saved')) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
