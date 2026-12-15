@@ -32,7 +32,7 @@
          dialogs inside the column. Keep 600/480 in step with src/platform/appWidth.ts. */
       @media (min-width: 600px) {
         html { height: 100%; background: #F5F3F0; }
-        body { max-width: 480px; margin: 0 auto; transform: translateZ(0); border-left: 1px solid #ECE8E3; border-right: 1px solid #ECE8E3; box-shadow: 0 20px 60px rgba(26, 23, 20, 0.08); }
+        body { box-sizing: border-box; max-width: 480px; margin: 0 auto; transform: translateZ(0); border-left: 1px solid #ECE8E3; border-right: 1px solid #ECE8E3; box-shadow: 0 20px 60px rgba(26, 23, 20, 0.08); }
       }
       @media (min-width: 600px) and (prefers-color-scheme: dark) {
         html { background: #0F0D0B; }
