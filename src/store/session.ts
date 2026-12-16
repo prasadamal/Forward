@@ -5,6 +5,7 @@ import { ExpoDatabase } from '../db/expoAdapter';
 import { deleteVaultDatabase, openVaultDatabase } from '../db/vaultDatabase';
 import { newId, secureRandomBytes } from '../utils/ids';
 import { clearMemoryFiles, clearOpenedFiles } from '../ingest/media';
+import { whenSaved } from '../web/saveState';
 
 /**
  * The open vault: database connection, repository and the vault key. Lives
@@ -39,6 +40,20 @@ export function getSession(): Session {
 
 export function hasSession(): boolean {
   return current !== null;
+}
+
+/**
+ * Makes sure every change is stored before the vault closes. On the web, writes
+ * reach the browser's storage a moment after each change, so this writes now
+ * and tries twice more if it fails. Always true on the phone apps.
+ */
+export async function savePendingChanges(): Promise<boolean> {
+  if (!current) return true;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await whenSaved()) return true;
+    await new Promise<void>(r => setTimeout(r, 400));
+  }
+  return false;
 }
 
 export async function closeSession(): Promise<void> {

@@ -67,7 +67,10 @@ export function FailedScreen() {
           {failure ?? 'Something went wrong.'}
         </Txt>
         <Button title="Try again" onPress={() => void boot()} style={{ alignSelf: 'stretch', marginTop: space.xxl }} />
-        <Button title="Erase and start fresh" variant="ghost" onPress={() => confirmErase(eraseVault)} style={{ alignSelf: 'stretch' }} />
+        {/* Open in another tab is not a broken vault: offer no erase there. */}
+        {failure && /open in another tab/.test(failure) ? null : (
+          <Button title="Erase and start fresh" variant="ghost" onPress={() => confirmErase(eraseVault)} style={{ alignSelf: 'stretch' }} />
+        )}
       </View>
     </Screen>
   );

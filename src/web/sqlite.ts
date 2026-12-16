@@ -6,6 +6,7 @@
  */
 import type { Database, SqlJsStatic, SqlValue } from 'sql.js';
 import { RunResult, SQLDatabase, SQLValue } from '../db/types';
+import { reportSaveProblem, setSaveWaiter, VaultChangedElsewhereError } from './saveState';
 
 type InitSqlJs = (config?: { locateFile?: (file: string) => string }) => Promise<SqlJsStatic>;
 // The browser build has no Node fallbacks, so the web bundler can take it as is.
@@ -45,17 +46,26 @@ function toSqlJs(params: SQLValue[]): SqlValue[] {
 }
 
 const SAVE_DELAY_MS = 400;
+/** Waits before writing again after a failed write. */
+const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000];
+
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 export class WebSqlDatabase implements SQLDatabase {
   private closed = false;
   private dirty = false;
   private busy = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Failed writes in a row; 0 while all is well. */
+  private failures = 0;
+  /** Another tab saved the vault: this copy must not overwrite it. */
+  private stale = false;
   private chain: Promise<void> = Promise.resolve();
   private readonly onHide = () => {
-    if (document.visibilityState === 'hidden') void this.flush();
+    if (document.visibilityState === 'hidden') void this.flush().catch(() => undefined);
   };
-  private readonly onPageHide = () => void this.flush();
+  private readonly onPageHide = () => void this.flush().catch(() => undefined);
 
   constructor(
     private readonly SQL: SqlJsStatic,
@@ -66,6 +76,7 @@ export class WebSqlDatabase implements SQLDatabase {
       document.addEventListener('visibilitychange', this.onHide);
       window.addEventListener('pagehide', this.onPageHide);
     }
+    setSaveWaiter(() => this.whenSaved());
   }
 
   private ensureOpen() {
@@ -77,7 +88,7 @@ export class WebSqlDatabase implements SQLDatabase {
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = null;
-      void this.flush();
+      void this.flush().catch(() => undefined);
     }, SAVE_DELAY_MS);
   }
 
@@ -89,10 +100,11 @@ export class WebSqlDatabase implements SQLDatabase {
     return bytes;
   }
 
-  /** Writes pending changes to the device now. Safe to call any time. */
+  /** Writes pending changes to the device now. Safe to call any time. Rejects if the write fails. */
   flush(): Promise<void> {
     const next = this.chain.then(async () => {
       if (this.closed || !this.dirty) return;
+      if (this.stale) throw new VaultChangedElsewhereError();
       if (this.busy > 0) {
         this.touch();
         return;
@@ -102,11 +114,60 @@ export class WebSqlDatabase implements SQLDatabase {
         await this.persist(this.exportBytes());
       } catch (e) {
         this.dirty = true;
+        this.failed(e);
         throw e;
+      }
+      if (this.failures > 0) {
+        this.failures = 0;
+        reportSaveProblem('recovered');
       }
     });
     this.chain = next.catch(() => undefined);
     return next;
+  }
+
+  /** A write failed: say so once, and try again a little later (unless another tab owns the vault now). */
+  private failed(e: unknown) {
+    if (e instanceof VaultChangedElsewhereError) {
+      if (!this.stale) reportSaveProblem('changed-elsewhere');
+      this.stale = true;
+      return;
+    }
+    if (this.failures === 0) reportSaveProblem('retrying');
+    const delay = RETRY_DELAYS_MS[Math.min(this.failures, RETRY_DELAYS_MS.length - 1)];
+    this.failures++;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      void this.flush().catch(() => undefined);
+    }, delay);
+  }
+
+  /**
+   * Resolves true once every change made so far is stored on the device (writing
+   * it now rather than after the usual short wait), false if it couldn't be.
+   */
+  async whenSaved(): Promise<boolean> {
+    for (let i = 0; i < 50; i++) {
+      if (this.closed) return !this.dirty;
+      if (this.timer) {
+        clearTimeout(this.timer);
+        this.timer = null;
+      }
+      try {
+        await this.flush();
+      } catch {
+        return false;
+      }
+      if (!this.dirty) return true;
+      await sleep(50); // a transaction is still running
+    }
+    return !this.dirty;
+  }
+
+  /** True when changes are waiting to be written. */
+  hasUnsavedChanges(): boolean {
+    return this.dirty;
   }
 
   async exec(sql: string): Promise<void> {
@@ -193,12 +254,18 @@ export class WebSqlDatabase implements SQLDatabase {
   async close(): Promise<void> {
     if (this.closed) return;
     if (this.timer) clearTimeout(this.timer);
+    if (this.retryTimer) clearTimeout(this.retryTimer);
     await this.flush().catch(() => undefined);
     this.closed = true;
+    setSaveWaiter(null);
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onHide);
       window.removeEventListener('pagehide', this.onPageHide);
     }
     this.raw.close();
+    this.onClosed?.();
   }
+
+  /** Called once the database is closed (the web version lets go of its one-tab lock here). */
+  onClosed: (() => void) | null = null;
 }

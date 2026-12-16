@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // Browser test of the web build: sets up a vault, saves a note, reloads, unlocks,
-// makes a backup and restores it, on an iPhone-sized Safari engine and an
+// makes a backup and restores it, checks the fixes from the December audit
+// (saving, one tab at a time, phone backups, offline start, Android sharing),
+// on an iPhone-sized Safari engine and an
 // Android-sized Chrome engine. Screenshots go to web-smoke/.
 //
 //   node scripts/serve-web.mjs &   then   node scripts/web-smoke.mjs
 // Needs Playwright (CI installs it; it is not a project dependency).
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { chromium, devices, webkit } from 'playwright';
 
 const URL = process.env.ADUKKU_URL || 'http://localhost:4173/adukku/';
@@ -127,7 +130,106 @@ async function run(name, browserType, device) {
     await page.getByRole('button', { name: 'OK' }).click();
   });
 
-  const serious = errors.filter(e => !/favicon|Download the React DevTools/.test(e));
+  const unlock = async (p = page) => {
+    await p.locator('input[type="password"]').waitFor({ timeout: 60_000 });
+    await p.locator('input[type="password"]').fill(PASSWORD);
+    await p.getByRole('button', { name: 'Unlock' }).click();
+  };
+  const addNote = async text => {
+    await page.getByRole('button', { name: 'Add something' }).last().click();
+    await page.getByText('Add to Adukku').waitFor();
+    await page.waitForTimeout(900);
+    await page.getByText('Note', { exact: true }).click();
+    const note = page.getByPlaceholder(/Write anything/);
+    await note.waitFor();
+    await page.waitForTimeout(600);
+    await note.click();
+    await note.pressSequentially(text, { delay: 15 });
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Save' }).click();
+  };
+
+  await step('explains a phone backup instead of saying "wrong password"', async () => {
+    const fake = `${OUT}/${name}-Adukku-backup.forward`;
+    writeFileSync(fake, randomBytes(8192));
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Choose backup file' }).click();
+    await (await chooser).setFiles(fake);
+    await page.getByText(/backup from the Adukku phone app/).first().waitFor({ timeout: 30_000 });
+    await shot('9-phone-backup');
+    await page.getByRole('button', { name: 'OK' }).click();
+  });
+
+  await step('a second tab can’t open the vault while this one has it', async () => {
+    await page.reload();
+    await unlock();
+    await page.getByText(/Vidyarthi Bhavan/).filter({ visible: true }).first().waitFor({ timeout: 60_000 });
+    const other = await context.newPage();
+    await other.goto(URL);
+    await unlock(other);
+    await other.getByText(/already open in another tab/).first().waitFor({ timeout: 60_000 });
+    if (await other.getByText('Erase and start fresh').count()) throw new Error('offers to erase a vault that is open in another tab');
+    await other.screenshot({ path: `${OUT}/${name}-10-second-tab.png` });
+    await other.close();
+  });
+
+  await step('warns when the browser can’t store a change, then stores it', async () => {
+    await page.evaluate(() => {
+      window.__realPut = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function () {
+        throw new DOMException('Test: storage is full', 'QuotaExceededError');
+      };
+    });
+    await addNote('Idli at CTR while storage is full');
+    await page.getByText(/Couldn’t save to this browser/).first().waitFor({ timeout: 20_000 });
+    if (await page.getByText('Saved', { exact: true }).filter({ visible: true }).count()) {
+      throw new Error('said Saved before the change was stored');
+    }
+    await shot('11-save-failed');
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.put = window.__realPut;
+    });
+    await page.getByText(/Your changes are stored now/).first().waitFor({ timeout: 40_000 });
+    await page.waitForTimeout(500);
+    await page.reload();
+    await unlock();
+    await page.getByText(/Idli at CTR/).filter({ visible: true }).first().waitFor({ timeout: 60_000 });
+  });
+
+  if (name === 'android') {
+    await step('opens offline after the first visit', async () => {
+      const fresh = await browser.newContext({ ...devices[device] });
+      const p = await fresh.newPage();
+      await p.goto(URL);
+      await p.getByText('Set up my vault').waitFor({ timeout: 60_000 });
+      await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60_000 });
+      await fresh.setOffline(true);
+      await p.reload();
+      await p.getByText('Set up my vault').waitFor({ timeout: 30_000 });
+      await p.screenshot({ path: `${OUT}/${name}-12-offline.png` });
+      await fresh.close();
+    });
+
+    await step('Android share sheet: shared text reaches the app without going in the address', async () => {
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60_000 });
+      const landed = await page.evaluate(async () => {
+        const form = new FormData();
+        form.append('title', 'Dosa place');
+        form.append('text', 'Shared from the share sheet');
+        form.append('url', 'https://example.com/dosa');
+        const res = await fetch('/adukku/share-target', { method: 'POST', body: form });
+        return res.url;
+      });
+      if (!landed.endsWith('/adukku/?shared=1')) throw new Error(`share landed on ${landed}`);
+      await page.goto(`${URL}?shared=1`);
+      await unlock();
+      await page.getByText(/Dosa place|Shared from the share sheet/).filter({ visible: true }).first().waitFor({ timeout: 60_000 });
+      if (page.url().includes('shared')) throw new Error(`address still holds the share: ${page.url()}`);
+      await shot('13-shared');
+    });
+  }
+
+  const serious = errors.filter(e => !/favicon|Download the React DevTools|Test: storage is full/.test(e));
   if (serious.length) console.log(`  notes from the browser console:\n    ${serious.join('\n    ')}`);
   await browser.close();
 }

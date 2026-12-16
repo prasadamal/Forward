@@ -1,5 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import { exportBackup, importBackup, MergeResult } from './backup';
+import { BackupFormatError, exportBackup, importBackup, MergeResult } from './backup';
 import { SQLDatabase } from './types';
 
 /**
@@ -18,6 +18,11 @@ export async function writeBackupFile(exclusive: Exclusive, password: string): P
   const file = new File(dir, `Adukku-backup-${date}.forward`);
   await exclusive(db => exportBackup(db, password, file.uri));
   return file.uri;
+}
+
+/** Catches a web backup (.adukku) before asking for its password: the phone app can't read those. */
+export async function checkBackupFile(_uri: string, name?: string): Promise<void> {
+  if (name && /\.adukku$/i.test(name.trim())) throw new BackupFormatError('web-on-phone');
 }
 
 export function readBackupFile(exclusive: Exclusive, password: string, uri: string, now: number): Promise<MergeResult> {
