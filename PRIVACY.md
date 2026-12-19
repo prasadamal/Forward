@@ -1,14 +1,9 @@
-<!--
-  Host this page (for example at /privacy/forward on your website), then:
-  1. Fill in the three [bracketed] items.
-  2. Put the URL in the App Store Connect and Google Play listings.
-  3. Set "extra": { "privacyPolicyUrl": "<the URL>" } in app.json so Settings › Privacy & security links to it.
--->
+<!-- Published at https://ariyoo.app/legal/adukku/privacy/ (ariyoo-clone: apps/corporate-web/legal/adukku/privacy/). Keep the two in step. -->
 
 # Adukku privacy policy
 
-**Effective date:** 9 December 2026
-**Applies to:** the Adukku app for iPhone and Android, and Adukku on the web (ariyoo.app/adukku), published by Amal Prasad.
+**Effective date:** 19 December 2026
+**Applies to:** the Adukku app for iPhone and Android, and Adukku on the web (ariyoo.app/adukku), published by Amal Prasad under the name Ariyoo.
 
 ## The short version
 
@@ -52,14 +47,14 @@ device".
   text, so delete it yourself once it is imported. Only the link previews above go online.
 - **Things you choose to send.** If you share an item out, open it in another app, or export
   an encrypted backup, it goes where you send it.
-- **Asking an AI.** Adukku never sends anything to an AI service. "Ask an AI" and "Export as
-  AI memory file" make a text or a file that you see first and then share yourself, to
-  ChatGPT, Claude, Gemini or any app you pick. Once shared, that app's privacy policy applies.
-  Cards, logins, secure notes, hidden items and the contents of photos and files are never
-  included.
+- **Asking a chat assistant.** Adukku never sends anything to a chat assistant or language-model
+  service. The options to ask an assistant about your saves, or to export them as a memory
+  file, make a text or a file that you see first and then share yourself, to ChatGPT, Claude,
+  Gemini or any app you pick. Once shared, that app's privacy policy applies. Cards, logins,
+  secure notes, hidden items and the contents of photos and files are never included.
 - **Smart answers.** If you turn on "Smart answers on this phone" (where available), search
-  results are read by the AI model built into your phone, on your phone. Nothing is sent to us
-  or to a cloud AI service.
+  results are read by the language model built into your phone, on your phone. Nothing is sent
+  to us or to any cloud service.
 - **Copied passwords.** When you copy a password, card number or two-factor code, Android is
   told it is sensitive (so it is hidden in the "copied" preview) and on iPhone it stays on this
   device (it is not offered to your Mac or iPad). It is wiped from the clipboard after the time
@@ -112,4 +107,4 @@ If this policy changes, we'll update this page and the effective date above.
 ## Contact
 
 Questions, requests or complaints, including under India's Digital Personal Data Protection
-rules: amalprasadappu@gmail.com.
+rules: support@ariyoo.app.
