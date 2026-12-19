@@ -14,10 +14,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.prasadamal.forward"
+      "bundleIdentifier": "app.ariyoo.adukku"
     },
     "android": {
-      "package": "com.prasadamal.forward",
+      "package": "app.ariyoo.adukku",
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#C2410C",
@@ -133,7 +133,7 @@
       ]
     ],
     "extra": {
-      "privacyPolicyUrl": "https://forward-privacy.onrender.com/privacy/",
+      "privacyPolicyUrl": "https://ariyoo.app/legal/adukku/privacy/",
       "eas": {
         "projectId": "11761e0f-2da7-408f-9011-1e6b0bfe8be9"
       }

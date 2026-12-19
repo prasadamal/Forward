@@ -121,18 +121,17 @@ Checked against the store rules in force in October 2026:
 - **Platform requirements are already met.** Expo SDK 55 targets Android 16 (API 36), which
   Google Play has required since 31 August 2026. EAS builds SDK 55 apps with Xcode 26.2, which
   meets Apple's iOS 26 SDK rule.
-- **App ID.** `app.json` uses `com.prasadamal.forward` for both stores (v1's `com.forward.app`
-  was too generic to be sure of on Google Play). If you choose a studio name, change it before
-  the first upload, because it can never change afterwards.
+- **App ID.** `app.json` uses `app.ariyoo.adukku` for both stores (decided 19 December 2026,
+  replacing `com.prasadamal.forward` before any upload). It can never change after the first
+  upload. Test APKs built before this have the old ID, so they must be uninstalled first.
 - **iOS share extension.** It needs the App Group `group.<bundle id>` on the app and on the
   `ForwardShare` target. EAS sets this up for you. When building locally, enable App Groups for
   both targets in Xcode and pick your team. In the share sheet, Adukku appears as
   **Adukku**; the first time, users may need to tap **More** to add it to their favourites.
-- **Privacy policy.** [PRIVACY.md](PRIVACY.md) is filled in. A free Render static site
-  (`forward-privacy`) rebuilds it from `main` on every push and serves it at
-  `https://forward-privacy.onrender.com/privacy/` (already set in `app.json`, so
-  Settings › Privacy & security links to it). Put the URL in both store listings. Both stores
-  also need a support URL or email.
+- **Privacy policy.** [PRIVACY.md](PRIVACY.md) is published at
+  `https://ariyoo.app/legal/adukku/privacy/` (the page lives in the ariyoo-clone repo; keep the
+  two in step). `app.json` points Settings › Privacy & security there. Put the URL and
+  support@ariyoo.app in both store listings.
 - **Store forms.**
   - Google Play Data safety: no data collected or shared.
   - App Store privacy label: Data Not Collected.

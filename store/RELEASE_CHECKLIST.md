@@ -4,7 +4,7 @@ What is already done in the repository, and what only the owner can do. Work top
 
 ## Done in the repository
 
-- [x] App ID `com.prasadamal.forward` on both platforms; Expo SDK 55 (Android API 36, Xcode 26).
+- [x] App ID `app.ariyoo.adukku` on both platforms (final; never change it after the first upload); Expo SDK 55 (Android API 36, Xcode 26).
 - [x] CI on every push and pull request: typecheck, 309 unit tests, Android and iOS bundles,
       native project generation including the iOS share extension.
 - [x] Privacy policy text (`PRIVACY.md`) and a workflow that publishes it as a web page.
@@ -15,12 +15,10 @@ What is already done in the repository, and what only the owner can do. Work top
 ## Owner steps
 
 1. **Accounts.** Google Play Console ($25 once), Apple Developer ($99 a year), expo.dev (free).
-2. **Decide the app ID now.** It can never change after the first upload. To use a studio
-   name instead, change `bundleIdentifier` and `package` in `app.json`.
-3. **Privacy policy.** Done: `PRIVACY.md` is filled in, and the free Render static site
-   `forward-privacy` rebuilds it from `main` (`node scripts/build-privacy-page.mjs --out _site`)
-   and serves it at `https://forward-privacy.onrender.com/privacy/`. Edit `PRIVACY.md` and push
-   to `main` to update it.
+2. **App ID.** Done: `app.ariyoo.adukku`. It can never change after the first upload.
+3. **Privacy policy.** Done: published at `https://ariyoo.app/legal/adukku/privacy/` (from
+   the ariyoo-clone repo), contact support@ariyoo.app. When `PRIVACY.md` changes, update that
+   page too.
 4. **Link the project to EAS.** `npx eas login`, then `npx eas init`.
 5. **First builds.** `npx eas build --profile preview --platform android` for an APK to
    install directly; `npx eas build --profile production --platform ios` for TestFlight.

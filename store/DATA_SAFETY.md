@@ -56,8 +56,8 @@ Other Play declarations:
 
 - **Data collection:** "Data Not Collected".
 - **Tracking:** No.
-- **Privacy policy URL:** `https://forward-privacy.onrender.com/privacy/` (after the
-  "Publish privacy policy" workflow has run).
+- **Privacy policy URL:** `https://ariyoo.app/legal/adukku/privacy/`. Support email:
+  support@ariyoo.app.
 
 ## App Store: export compliance
 

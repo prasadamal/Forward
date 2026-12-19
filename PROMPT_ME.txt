@@ -5,7 +5,7 @@ without the founder having to explain anything again. Last updated: 8 December 2
 (This repo is PUBLIC: no passwords, keys or private emails belong in this file.)
 
 Founder: Amal Prasad (non-technical), company Ariyoo.
-Repo: github.com/prasadamal/Forward  ·  bundle id com.prasadamal.forward  ·  v2.0.0
+Repo: github.com/prasadamal/Forward  ·  bundle id app.ariyoo.adukku  ·  v2.0.0
 
 
 1. THE IDEA
