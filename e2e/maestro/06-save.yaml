@@ -5,7 +5,12 @@ name: The folder and the note are saved
 - extendedWaitUntil:
     visible: "Tea shops.*"
     timeout: 15000
-- tapOn: "Done|Save|Choose|Use.*"
+# Google's keyboard has buttons of its own ("Done", and on Android 16 "Use voice typing"): wait until it is gone.
+- extendedWaitUntil:
+    notVisible: "Use voice typing|Voice input|Space"
+    timeout: 8000
+    optional: true
+- tapOn: "Done"
 - extendedWaitUntil:
     visible: "Hide content"
     timeout: 15000
