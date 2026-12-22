@@ -1,0 +1,121 @@
+name: Android release (Play)
+
+# Builds the .aab for Google Play on GitHub's own servers (no Expo/EAS builds),
+# signed with the owner's own upload key from four repository secrets:
+#
+#   ADUKKU_UPLOAD_KEYSTORE_BASE64   the .jks file, base64-encoded
+#   ADUKKU_UPLOAD_STORE_PASSWORD
+#   ADUKKU_UPLOAD_KEY_ALIAS
+#   ADUKKU_UPLOAD_KEY_PASSWORD
+#
+# Run it from Actions › Android release (Play) › Run workflow. Download the .aab
+# from the run page (Artifacts) and upload it in Play Console › Closed testing.
+# The versionCode is the run number unless you type one, so each run is higher
+# than the last. See store/RELEASE_CHECKLIST.md for making the key.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'versionCode (leave empty to use the run number)'
+        required: false
+        default: ''
+      throwaway_key:
+        description: 'Test the build with a throwaway key (the result can NOT go to Play)'
+        type: boolean
+        default: false
+  # A change to the signing setup is checked with a throwaway key on its pull request.
+  pull_request:
+    paths:
+      - .github/workflows/android-release.yml
+      - plugins/withReleaseSigning.js
+      - app.config.js
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ADUKKU_VERSION_CODE: ${{ inputs.version_code || github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Upload key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ADUKKU_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ADUKKU_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ADUKKU_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ADUKKU_UPLOAD_KEY_PASSWORD }}
+          THROWAWAY: ${{ inputs.throwaway_key || github.event_name == 'pull_request' }}
+        run: |
+          set -euo pipefail
+          store="$RUNNER_TEMP/upload.jks"
+          if [ "$THROWAWAY" = "true" ]; then
+            pass="$(openssl rand -hex 16)"
+            echo "::add-mask::$pass"
+            keytool -genkeypair -v -keystore "$store" -storetype PKCS12 -alias throwaway \
+              -keyalg RSA -keysize 2048 -validity 1 -storepass "$pass" -keypass "$pass" \
+              -dname "CN=Throwaway test key" >/dev/null
+            STORE_PASSWORD="$pass"; KEY_PASSWORD="$pass"; KEY_ALIAS="throwaway"
+            echo "::warning::Built with a throwaway key. This .aab can NOT be uploaded to Play."
+          else
+            if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo "::error::Add the four ADUKKU_UPLOAD_* secrets (Settings › Secrets and variables › Actions) first. See store/RELEASE_CHECKLIST.md."
+              exit 1
+            fi
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$store"
+          fi
+          {
+            echo "ADUKKU_UPLOAD_STORE_FILE=$store"
+            echo "ADUKKU_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "ADUKKU_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+            echo "ADUKKU_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Check the version and signing setup
+        run: |
+          grep -q "versionCode $ADUKKU_VERSION_CODE" android/app/build.gradle
+          grep -q 'ADUKKU_UPLOAD_STORE_FILE' android/app/build.gradle
+      - name: Build the .aab
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon
+      - name: Check the signature and name it
+        run: |
+          set -euo pipefail
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          cert="$(keytool -printcert -jarfile "$aab")"
+          echo "$cert" | grep -E 'Owner:|SHA1:|SHA256:'
+          if echo "$cert" | grep -q 'CN=Android Debug'; then
+            echo "::error::The .aab is signed with the debug key."
+            exit 1
+          fi
+          mkdir -p out
+          mv "$aab" "out/Adukku-${ADUKKU_VERSION_CODE}-${GITHUB_SHA::7}.aab"
+          ls -l out
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Adukku-aab-${{ env.ADUKKU_VERSION_CODE }}
+          path: out/*.aab
+          retention-days: 30
