@@ -19,17 +19,25 @@ What is already done in the repository, and what only the owner can do. Work top
 3. **Privacy policy.** Done: published at `https://ariyoo.app/legal/adukku/privacy/` (from
    the ariyoo-clone repo), contact support@ariyoo.app. When `PRIVACY.md` changes, update that
    page too.
-4. **Link the project to EAS.** `npx eas login`, then `npx eas init`.
-5. **First builds.** `npx eas build --profile preview --platform android` for an APK to
-   install directly; `npx eas build --profile production --platform ios` for TestFlight.
+4. **Upload key (once, keep it safe forever).** On a computer with Java:
+   `keytool -genkeypair -v -keystore adukku-upload.jks -storetype PKCS12 -alias adukku -keyalg RSA -keysize 2048 -validity 10000`.
+   Keep the .jks file and both passwords in your password manager and a second safe place.
+   Then in GitHub › prasadamal/Forward › Settings › Secrets and variables › Actions, add:
+   `ADUKKU_UPLOAD_KEYSTORE_BASE64` (output of `base64 -w0 adukku-upload.jks`; on a Mac `base64 -i adukku-upload.jks`),
+   `ADUKKU_UPLOAD_STORE_PASSWORD`, `ADUKKU_UPLOAD_KEY_ALIAS` (`adukku`) and `ADUKKU_UPLOAD_KEY_PASSWORD`.
+5. **First builds (GitHub, no Expo builds).** Test APK: Actions › Android APK › Run workflow.
+   Play bundle: Actions › Android release (Play) › Run workflow; download the .aab from the run's
+   Artifacts. Its versionCode is the run number, so every run is higher than the last.
+   Back up the vault on any test phone that has the old Forward app (`com.prasadamal.forward`)
+   first: the new app ID installs as a separate app.
 6. **Device test** (below). Fix anything that fails before going further.
 7. **Google Play closed test.** Personal accounts created after 13 November 2023 need 12
    testers opted in for 14 days in a row before production access. Start this early.
 8. **Listings.** Paste `LISTING.md`, upload real screenshots, complete the forms from
    `DATA_SAFETY.md`.
-9. **Production builds and submit.** `npx eas build --profile production --platform all`,
-   then `npx eas submit --profile production --platform android` (and `ios`). Android uploads
-   go to **Closed testing** (`alpha`, as a draft): only Closed testing counts toward the
+9. **Upload.** In Play Console › Test and release › Closed testing, create a release and upload
+   the .aab from step 5. Turn on Play App Signing when asked (Google keeps the app key; your
+   upload key only signs uploads). Upload to **Closed testing**: only Closed testing counts toward the
    12-testers-for-14-days rule, Internal testing does not. Roll each draft out to testers in
    Play Console.
 
