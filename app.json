@@ -18,6 +18,7 @@
     },
     "android": {
       "package": "app.ariyoo.adukku",
+      "versionCode": 1,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#C2410C",
@@ -130,7 +131,8 @@
         {
           "enabled": true
         }
-      ]
+      ],
+      "./plugins/withReleaseSigning"
     ],
     "extra": {
       "privacyPolicyUrl": "https://ariyoo.app/legal/adukku/privacy/",

@@ -136,6 +136,16 @@ export default function OnboardingScreen() {
               body="Passwords with two-factor codes and a health check, cards and secret notes. Bring them in from Google, Apple or 1Password."
             />
             <Feature
+              icon="wallet-outline"
+              title="Bills and money, on time"
+              body="Reminders before bills are due, spending and income at a glance, plus tickets, documents and birthdays."
+            />
+            <Feature
+              icon="sparkles-outline"
+              title="Ask an AI, your way"
+              body="Pick saves to hand to ChatGPT, Claude or Gemini. Cards, passwords and hidden notes always stay here."
+            />
+            <Feature
               icon="lock-closed-outline"
               title="Private by design"
               body={
