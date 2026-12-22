@@ -1,0 +1,9 @@
+appId: app.ariyoo.adukku
+name: Continue works while the keyboard is open, then the password once more
+---
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Confirm your passcode"
+    timeout: 15000
+- tapOn: "Confirm password"
+- inputText: "monsoon tea 27"

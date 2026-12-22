@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -10,7 +10,7 @@ import { pathLabel } from '../folders/tree';
 import { FOLDER_EMOJIS } from '../constants/palette';
 import { normalizePhrase } from '../organizer/text';
 import { radius, space, useTheme } from '../theme';
-import { Button, Chip, Header, ListRow, Screen, Scroll, Section, TextField, Txt } from '../ui/primitives';
+import { Button, Chip, Header, KeyboardRoom, ListRow, Screen, Scroll, Section, TextField, Txt } from '../ui/primitives';
 import { FolderPickerSheet } from '../ui/folders';
 import { toast } from '../ui/Toast';
 
@@ -94,7 +94,7 @@ export default function FolderEditScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header
           onBack={() => nav.goBack()}
           backLabel="Cancel"
@@ -170,7 +170,7 @@ export default function FolderEditScreen() {
             <Button title="Delete folder" variant="danger" icon="trash-outline" onPress={remove} style={{ marginTop: space.xl }} />
           ) : null}
         </Scroll>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
 
       <FolderPickerSheet
         visible={picking}

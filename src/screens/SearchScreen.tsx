@@ -12,7 +12,7 @@ import { ChipKind, chipsOf, isStructured, parseQuery, QueryChip, searchVault, wi
 import { isShareableWithAI } from '../memory/contextPack';
 import { smartAnswer } from '../memory/onDeviceAI';
 import { radius, space, useTheme } from '../theme';
-import { Button, EmptyState, ListRow, Screen, SearchField, Section, Txt } from '../ui/primitives';
+import { Button, EmptyState, KeyboardRoom, ListRow, Screen, SearchField, Section, Txt } from '../ui/primitives';
 import { dueLabel, formatMoney } from '../bills/plan';
 import { OCCASION_EMOJI, whenLabel } from '../occasions/plan';
 import { ItemRow } from '../ui/items';
@@ -223,6 +223,7 @@ export default function SearchScreen() {
 
   return (
     <Screen>
+      <KeyboardRoom>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md }}>
         <View style={{ flex: 1 }}>
           <SearchField
@@ -263,6 +264,7 @@ export default function SearchScreen() {
           ) : null
         }
       />
+      </KeyboardRoom>
     </Screen>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -30,7 +30,7 @@ import { parseTotp } from '../wallet/totp';
 import { PasswordGeneratorSheet } from '../ui/PasswordGenerator';
 import { ProtectFromCapture } from '../ui/ProtectFromCapture';
 import { radius, space, useTheme } from '../theme';
-import { Button, Chip, Header, ListRow, Screen, Scroll, Section, TextField, Txt } from '../ui/primitives';
+import { Button, Chip, Header, KeyboardRoom, ListRow, Screen, Scroll, Section, TextField, Txt } from '../ui/primitives';
 import { FolderPickerSheet } from '../ui/folders';
 import { PaymentCard } from '../ui/PaymentCard';
 import { toast } from '../ui/Toast';
@@ -284,7 +284,7 @@ export default function EditItemScreen() {
   return (
     <Screen>
       {wallet ? <ProtectFromCapture id="edit-secret" /> : null}
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header
           onBack={() => nav.goBack()}
           backLabel="Cancel"
@@ -503,7 +503,7 @@ export default function EditItemScreen() {
             </View>
           ) : null}
         </Scroll>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
       <PasswordGeneratorSheet visible={generating} onClose={() => setGenerating(false)} onUse={setPassword} />
       <FolderPickerSheet
         visible={picking}

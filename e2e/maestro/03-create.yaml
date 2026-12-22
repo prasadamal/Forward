@@ -1,0 +1,14 @@
+appId: app.ariyoo.adukku
+name: The vault is created
+---
+- tapOn: "Create vault"
+- extendedWaitUntil:
+    visible: "You.re all set"
+    timeout: 120000
+- scrollUntilVisible:
+    element: "Open Adukku"
+    direction: DOWN
+- tapOn: "Open Adukku"
+- extendedWaitUntil:
+    visible: "What are you looking for\\?"
+    timeout: 30000

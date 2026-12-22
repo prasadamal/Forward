@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -9,7 +9,7 @@ import { serviceByKey } from '../bills/services';
 import { watchlistFor } from '../bills/watch';
 import { formatDay } from '../bills/plan';
 import { space, useTheme } from '../theme';
-import { Button, Header, Screen, TextField, Txt } from '../ui/primitives';
+import { Button, Header, KeyboardRoom, Screen, TextField, Txt } from '../ui/primitives';
 import { toast } from '../ui/Toast';
 import { Item } from '../types';
 
@@ -70,7 +70,7 @@ export default function WatchlistScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header
           onBack={() => nav.goBack()}
           title={`${def?.emoji ?? '🎬'} Want to watch`}
@@ -134,7 +134,7 @@ export default function WatchlistScreen() {
             </View>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Screen>
   );
 }

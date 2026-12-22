@@ -6,7 +6,7 @@ import { useVault } from '../store/vault';
 import { PasscodeKind, validatePasscode } from '../security/keyring';
 import { biometricLabel, BiometricSupport, capitalize, getBiometricSupport } from '../security/biometrics';
 import { radius, space, useTheme } from '../theme';
-import { Button, IconName, Screen, Scroll, TextField, Txt } from '../ui/primitives';
+import { Button, IconName, Screen, Scroll, StepBody, TextField, Txt } from '../ui/primitives';
 import { PIN_LENGTH, PinDots, PinPad } from '../ui/PinPad';
 import { installHint } from '../platform/webInfo';
 
@@ -229,7 +229,7 @@ export default function OnboardingScreen() {
   const value = confirming ? second : first;
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']}>
-      <View style={{ flex: 1, paddingHorizontal: space.xl, paddingTop: space.xl }}>
+      <StepBody typing={kind === 'password'} style={{ paddingHorizontal: space.xl, paddingTop: space.xl }}>
         {confirming ? (
           <Pressable onPress={() => { setStep('create'); setFirst(''); setSecond(''); }} accessibilityRole="button" hitSlop={10}>
             <Ionicons name="chevron-back" size={26} color={c.accent} />
@@ -303,7 +303,7 @@ export default function OnboardingScreen() {
         ) : (
           <View style={{ height: space.xxl }} />
         )}
-      </View>
+      </StepBody>
     </Screen>
   );
 }

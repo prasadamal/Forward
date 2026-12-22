@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { useVault } from '../store/vault';
 import { biometricLabel, BiometricKind, capitalize, getBiometricSupport } from '../security/biometrics';
 import { radius, space, useTheme } from '../theme';
-import { Button, Screen, TextField, Txt } from '../ui/primitives';
+import { Button, Screen, StepBody, TextField, Txt } from '../ui/primitives';
 import { PIN_LENGTH, PinDots, PinPad } from '../ui/PinPad';
 
 function useCountdown(until: number): number {
@@ -126,6 +126,7 @@ export default function LockScreen() {
 
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']}>
+      <StepBody typing={!isPin}>
       <View style={styles.top}>
         <View style={[styles.lock, { backgroundColor: c.accentSoft }]}>
           <Ionicons name="lock-closed" size={28} color={c.accent} />
@@ -196,6 +197,7 @@ export default function LockScreen() {
           Forgot passcode?
         </Txt>
       </Pressable>
+      </StepBody>
     </Screen>
   );
 }

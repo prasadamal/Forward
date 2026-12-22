@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { Alert, Platform, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { shareFile } from '../actions/shareFile';
 import { useNavigation } from '@react-navigation/native';
@@ -9,7 +9,7 @@ import { BackupFormatError, MIN_BACKUP_PASSWORD, WrongBackupPasswordError } from
 import { checkBackupFile } from '../db/backupFile';
 import { passwordStrength } from '../wallet/passwords';
 import { space, useTheme } from '../theme';
-import { Button, Card, Header, Screen, Scroll, TextField, Txt } from '../ui/primitives';
+import { Button, Card, Header, KeyboardRoom, Screen, Scroll, TextField, Txt } from '../ui/primitives';
 import { toast } from '../ui/Toast';
 
 export default function BackupScreen() {
@@ -100,7 +100,7 @@ export default function BackupScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header onBack={() => nav.goBack()} title="Backup" subtitle={`Your vault never leaves this ${Platform.OS === 'web' ? 'device' : 'phone'} unless you export it.`} />
         <Scroll>
           <Card style={{ marginBottom: space.xl }}>
@@ -165,7 +165,7 @@ export default function BackupScreen() {
             )}
           </Card>
         </Scroll>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Screen>
   );
 }

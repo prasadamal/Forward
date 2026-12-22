@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -18,7 +18,7 @@ import {
 import { localShare, pickDocuments, pickMedia } from '../actions/files';
 import { canReadPictures, recognizePicture } from '../recognize/reader';
 import { space, useTheme } from '../theme';
-import { Button, Chip, Header, ListRow, Screen, Section, TextField, Txt } from '../ui/primitives';
+import { Button, Chip, Header, KeyboardRoom, ListRow, Screen, Section, TextField, Txt } from '../ui/primitives';
 import { MonthCalendar } from '../ui/bills';
 import { toast } from '../ui/Toast';
 
@@ -189,7 +189,7 @@ export default function PassEditScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header onBack={() => nav.goBack()} backLabel="Cancel" right={<Button title="Save" compact onPress={() => void save()} loading={busy} />} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 60 }}>
           <Txt variant="title" style={{ marginBottom: space.lg }}>
@@ -298,7 +298,7 @@ export default function PassEditScreen() {
             </Section>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Screen>
   );
 }

@@ -1,6 +1,7 @@
 import React, { ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleProp,
@@ -66,6 +67,34 @@ export function Screen({
       {WEB_TOP_ROOM > 0 && edges.includes('top') ? <View style={{ height: WEB_TOP_ROOM }} /> : null}
       {children}
     </SafeAreaView>
+  );
+}
+
+/**
+ * Ends the screen where the keyboard starts, so the box being typed in and the buttons stay visible. Android
+ * apps draw behind the keyboard now and the window no longer gets shorter by itself, so both systems need
+ * this. Every screen and sheet with a text box uses it (keyboard.test.ts checks). In a browser it does nothing.
+ */
+export function KeyboardRoom({ children }: { children: ReactNode }) {
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      {children}
+    </KeyboardAvoidingView>
+  );
+}
+
+/**
+ * The body of a passcode step. With a password to type (`typing`) it stays above the keyboard and scrolls on a
+ * small phone; with the PIN pad there is no keyboard and nothing to scroll.
+ */
+export function StepBody({ children, typing, style }: { children: ReactNode; typing: boolean; style?: StyleProp<ViewStyle> }) {
+  if (!typing) return <View style={[{ flex: 1 }, style]}>{children}</View>;
+  return (
+    <KeyboardRoom>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{ flexGrow: 1 }, style]}>
+        {children}
+      </ScrollView>
+    </KeyboardRoom>
   );
 }
 
@@ -397,6 +426,7 @@ export function TextField({
       >
         <TextInput
           placeholderTextColor={c.textMuted}
+          accessibilityLabel={label}
           {...props}
           secureTextEntry={secure ? hidden : props.secureTextEntry}
           style={[

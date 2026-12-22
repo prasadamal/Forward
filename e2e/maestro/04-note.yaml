@@ -1,0 +1,13 @@
+appId: app.ariyoo.adukku
+name: Writing a note
+---
+- tapOn: "Add something"
+- extendedWaitUntil:
+    visible: "Add to Adukku"
+    timeout: 15000
+- tapOn: "Add Note"
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 15000
+- tapOn: "Note"
+- inputText: "Filter coffee in Bangalore, device test"

@@ -15,7 +15,7 @@ import { Source } from '../types';
 import { SOURCE_INFO } from '../constants/palette';
 import { formatBytes } from '../utils/encoding';
 import { radius, space, useTheme } from '../theme';
-import { Button, Chip, Header, IconButton, Screen, Scroll, TextField, Txt } from '../ui/primitives';
+import { Button, Chip, Header, IconButton, KeyboardRoom, Screen, Scroll, TextField, Txt } from '../ui/primitives';
 import { SourceBadge, Thumb } from '../ui/items';
 import { FolderPickerSheet } from '../ui/folders';
 import { RecognitionSheet } from '../ui/RecognitionSheet';
@@ -273,6 +273,7 @@ export default function ForwardedScreen() {
 
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']}>
+      <KeyboardRoom>
       <Header right={<IconButton name="close" label="Close" onPress={() => void finish()} />} />
       <Scroll>
         <View style={styles.hero}>
@@ -325,6 +326,7 @@ export default function ForwardedScreen() {
 
         <Button title="Done" onPress={() => void finish()} disabled={!!share && !outcomes && !failed} style={{ marginTop: space.md }} />
       </Scroll>
+      </KeyboardRoom>
 
       {recognized ? (
         <RecognitionSheet imageItemId={recognized.itemId} result={recognized.result} onClose={() => setRecognized(null)} />

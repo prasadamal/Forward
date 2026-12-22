@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -8,7 +8,7 @@ import { MoneyKind, PayMethod } from '../types';
 import { CURRENCIES, dayNoon, daysUntil, formatDay, formatMoney, parseAmount } from '../bills/plan';
 import { categoriesFor, guessCategory } from '../money/categories';
 import { radius, space, useTheme } from '../theme';
-import { Button, Chip, Header, ListRow, Screen, Section, TextField, Txt } from '../ui/primitives';
+import { Button, Chip, Header, KeyboardRoom, ListRow, Screen, Section, TextField, Txt } from '../ui/primitives';
 import { ChoiceSheet } from '../ui/ChoiceSheet';
 import { MonthCalendar } from '../ui/bills';
 import { MethodChips } from '../ui/money';
@@ -144,7 +144,7 @@ export default function MoneyEditScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header onBack={() => nav.goBack()} backLabel="Cancel" right={<Button title="Save" compact onPress={() => void save()} loading={saving} />} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 60 }}>
           {isCardPay ? (
@@ -276,7 +276,7 @@ export default function MoneyEditScreen() {
             </Section>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
       <ChoiceSheet
         visible={currencyOpen}
         title="Currency"

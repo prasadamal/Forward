@@ -1,0 +1,15 @@
+appId: app.ariyoo.adukku
+name: The folder and the note are saved
+---
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "Tea shops.*"
+    timeout: 15000
+- tapOn: "Done|Save|Choose|Use.*"
+- extendedWaitUntil:
+    visible: "Hide content"
+    timeout: 15000
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: ".*Filter coffee in Bangalore.*"
+    timeout: 30000

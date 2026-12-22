@@ -1,0 +1,8 @@
+appId: app.ariyoo.adukku
+name: A note on something shared in
+---
+- scrollUntilVisible:
+    element: "Add a note \\(optional\\)"
+    direction: DOWN
+- tapOn: "e.g. .*try this Sunday.*|Add a note \\(optional\\)"
+- inputText: "Ask Meera about the boat"

@@ -1,0 +1,12 @@
+appId: app.ariyoo.adukku
+name: Unlock, before the random taps
+---
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 60000
+- tapOn: "Password"
+- inputText: "monsoon tea 27"
+- tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: "What are you looking for\\?"
+    timeout: 60000

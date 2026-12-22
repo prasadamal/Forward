@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -12,7 +12,7 @@ import { isCashWithdrawal, MessageGuess, readMessages } from '../money/messages'
 import { useApplyStatement } from '../money/useApplyStatement';
 import { NewMoneyInput } from '../db/repository';
 import { space, useTheme } from '../theme';
-import { Button, Header, Screen, TextField, Txt } from '../ui/primitives';
+import { Button, Header, KeyboardRoom, Screen, TextField, Txt } from '../ui/primitives';
 import { toast } from '../ui/Toast';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -108,7 +108,7 @@ export default function MoneyPasteScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header
           onBack={() => nav.goBack()}
           backLabel="Cancel"
@@ -180,7 +180,7 @@ export default function MoneyPasteScreen() {
             </Txt>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Screen>
   );
 }
