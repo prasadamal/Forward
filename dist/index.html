@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' blob: data: https:; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Adukku by Ariyoo</title>
+    <meta name="description" content="Save links, reels, notes, cards and passwords. Sorted into folders and encrypted on your device. No account, no cloud. By Ariyoo, made in Kerala." />
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#17130F" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Adukku" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta property="og:title" content="Adukku: save anything, sorted and private" />
+    <meta property="og:description" content="Links, reels, notes, cards and passwords, sorted into folders and encrypted on your device. Works on iPhone and Android." />
+    <meta property="og:image" content="https://ariyoo.app/adukku/icons/icon-512.png" />
+    <link rel="manifest" href="/adukku/manifest.json" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/adukku/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/adukku/icons/apple-touch-icon.png" />
+    <style id="expo-reset">
+      html, body { height: 100%; }
+      body { overflow: hidden; margin: 0; background: #fff; -webkit-tap-highlight-color: transparent; }
+      @media (prefers-color-scheme: dark) { body { background: #17130f; } }
+      #root { display: flex; height: 100%; flex: 1; }
+      /* Text fields draw their own border, as in the phone app. */
+      input:focus, textarea:focus { outline: none; }
+      /* On a wide window (a computer or tablet), show the app as a phone-width column
+         on a warm page, like the design previews. The transform keeps sheets and
+         dialogs inside the column. Keep 600/480 in step with src/platform/appWidth.ts. */
+      @media (min-width: 600px) {
+        html { height: 100%; background: #F5F3F0; }
+        body { box-sizing: border-box; max-width: 480px; margin: 0 auto; transform: translateZ(0); border-left: 1px solid #ECE8E3; border-right: 1px solid #ECE8E3; box-shadow: 0 20px 60px rgba(26, 23, 20, 0.08); }
+      }
+      @media (min-width: 600px) and (prefers-color-scheme: dark) {
+        html { background: #0F0D0B; }
+        body { border-color: #352E27; }
+      }
+    </style>
+  <meta name="theme-color" content="#FFFFFF">
+<meta name="description" content="Save anything. Find it sorted. Keep it safe.">
+<link rel="icon" href="/adukku/favicon.ico" /></head>
+  <body>
+    <noscript>Adukku needs JavaScript. Turn it on to open your vault.</noscript>
+    <div id="root"></div>
+    <script src="/adukku/register-sw.js" defer></script>
+  <script src="/adukku/_expo/static/js/web/index-cade73d0301c725bc4247090a913a9e4.js" defer></script>
+</body>
+</html>
