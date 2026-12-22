@@ -3,9 +3,11 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAskBeforeClosing } from '../navigation/browserBack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
 import { useFolderTree, useItem } from '../store/selectors';
+import { forgetDraft, useKeepDraft } from '../store/draft';
 import { getSession, hasSession, keepOpen } from '../store/session';
 import { CardKind, CardMeta, isWalletType, ItemSecret, ItemType } from '../types';
 import { pathLabel } from '../folders/tree';
@@ -82,38 +84,40 @@ export default function EditItemScreen() {
   const type: ItemType = existing?.type ?? params.type ?? 'note';
   const wallet = isWalletType(type);
   const isEdit = !!existing;
+  // What was half-written here when the app was left (see store/draft).
+  const draft = params.draft;
 
-  const [title, setTitle] = useState(existing?.title ?? '');
-  const [text, setText] = useState(existing?.text ?? '');
-  const [url, setUrl] = useState(existing?.url ?? '');
-  const [sensitive, setSensitive] = useState(existing?.sensitive ?? false);
-  const [folderIds, setFolderIds] = useState<string[]>(existing?.folderIds ?? (params.folderId ? [params.folderId] : []));
+  const [title, setTitle] = useState(draft?.title ?? existing?.title ?? '');
+  const [text, setText] = useState(draft?.text ?? existing?.text ?? '');
+  const [url, setUrl] = useState(draft?.url ?? existing?.url ?? '');
+  const [sensitive, setSensitive] = useState(draft?.sensitive ?? existing?.sensitive ?? false);
+  const [folderIds, setFolderIds] = useState<string[]>(draft?.folderIds ?? existing?.folderIds ?? (params.folderId ? [params.folderId] : []));
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Card
   const card = existing?.meta.card;
-  const [number, setNumber] = useState('');
-  const [holder, setHolder] = useState(card?.holder ?? '');
-  const [expiry, setExpiry] = useState(card?.expiry ?? '');
-  const [cvv, setCvv] = useState('');
-  const [pin, setPin] = useState('');
-  const [issuer, setIssuer] = useState(card?.issuer ?? '');
-  const [kind, setKind] = useState<CardKind>(card?.kind ?? 'credit');
-  const [theme, setTheme] = useState(card?.theme ?? Math.floor(Math.random() * CARD_THEMES.length));
+  const [number, setNumber] = useState(draft?.number ?? '');
+  const [holder, setHolder] = useState(draft?.holder ?? card?.holder ?? '');
+  const [expiry, setExpiry] = useState(draft?.expiry ?? card?.expiry ?? '');
+  const [cvv, setCvv] = useState(draft?.cvv ?? '');
+  const [pin, setPin] = useState(draft?.pin ?? '');
+  const [issuer, setIssuer] = useState(draft?.issuer ?? card?.issuer ?? '');
+  const [kind, setKind] = useState<CardKind>(draft?.kind ?? card?.kind ?? 'credit');
+  const [theme, setTheme] = useState(draft?.theme ?? card?.theme ?? Math.floor(Math.random() * CARD_THEMES.length));
   // Login
   const login = existing?.meta.login;
-  const [website, setWebsite] = useState(login?.website ?? '');
-  const [username, setUsername] = useState(login?.username ?? '');
-  const [password, setPassword] = useState('');
-  const [totp, setTotp] = useState('');
-  const [loginNotes, setLoginNotes] = useState('');
+  const [website, setWebsite] = useState(draft?.website ?? login?.website ?? '');
+  const [username, setUsername] = useState(draft?.username ?? login?.username ?? '');
+  const [password, setPassword] = useState(draft?.password ?? '');
+  const [totp, setTotp] = useState(draft?.totp ?? '');
+  const [loginNotes, setLoginNotes] = useState(draft?.loginNotes ?? '');
   const [generating, setGenerating] = useState(false);
   // What was saved before this edit, so fields this form doesn't show (history) are kept.
   const [loaded, setLoaded] = useState<ItemSecret | null>(null);
   // Secure note
-  const [secretNote, setSecretNote] = useState('');
+  const [secretNote, setSecretNote] = useState(draft?.secretNote ?? '');
 
   // Load secrets once; later store refreshes must not overwrite what the user is typing.
   const editId = existing?.id;
@@ -130,14 +134,16 @@ export default function EditItemScreen() {
         const { number: n = '', cvv: v = '', pin: p = '' } = s?.card ?? {};
         const { password: w = '', totp: t = '' } = s?.login ?? {};
         const note = s?.note ?? '';
-        setNumber(n);
-        setCvv(v);
-        setPin(p);
         setLoaded(s);
-        setPassword(w);
-        setTotp(t);
-        setLoginNotes(s?.login ? note : '');
-        setSecretNote(note);
+        if (!draft) {
+          setNumber(n);
+          setCvv(v);
+          setPin(p);
+          setPassword(w);
+          setTotp(t);
+          setLoginNotes(s?.login ? note : '');
+          setSecretNote(note);
+        }
         setHiddenBefore(JSON.stringify([n, v, p, w, t, s?.login ? note : '', note]));
         setSecretsReady(true);
       })
@@ -148,13 +154,15 @@ export default function EditItemScreen() {
     return () => {
       alive = false;
     };
-  }, [editId, wallet, getSecret]);
+  }, [editId, wallet, getSecret, draft]);
 
   // Leaving with something typed (also with a swipe or the phone's Back button) asks first.
   const plain = JSON.stringify([title, text, url, sensitive, folderIds, holder, expiry, issuer, kind, theme, website, username]);
-  const [plainBefore] = useState(plain);
+  const [plainBefore] = useState(draft ? null : plain);
   const leaving = useRef(false);
-  usePreventRemove(plain !== plainBefore || hidden !== hiddenBefore, ({ data }) => {
+  const changed = plain !== plainBefore || hidden !== hiddenBefore;
+  useAskBeforeClosing(changed);
+  usePreventRemove(changed, ({ data }) => {
     if (leaving.current) {
       // Just saved: this is only switched off by the next render.
       nav.dispatch(data.action);
@@ -164,6 +172,14 @@ export default function EditItemScreen() {
       { text: 'Keep editing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: () => nav.dispatch(data.action) },
     ]);
+  });
+
+  // Leaving the app altogether: Adukku may lock, or be closed by Android, before the person is back.
+  useKeepDraft(() => {
+    if (!changed || saving || leaving.current || !secretsReady) return null;
+    const plainFields = { title, text, url, sensitive, folderIds, holder, expiry, issuer, kind, theme, website, username };
+    const fields = { ...plainFields, number, cvv, pin, password, totp, loginNotes, secretNote };
+    return { type, itemId: existing?.id, folderId: params.folderId, fields };
   });
 
   const brand = useMemo(() => detectBrand(number), [number]);
@@ -260,6 +276,7 @@ export default function EditItemScreen() {
           const sameFolders =
             folderIds.length === existing.folderIds.length && folderIds.every(f => existing.folderIds.includes(f));
           if (!sameFolders) await setItemFolders(existing.id, folderIds);
+          await forgetDraft();
         });
         toast('Saved');
         if (!hasSession()) return; // locked meanwhile: there is no page to go back to
@@ -287,21 +304,25 @@ export default function EditItemScreen() {
         }
       }
 
-      const item = await createItem(
-        {
-          type,
-          title: finalTitle,
-          text,
-          url: finalUrl,
-          source: finalUrl ? detectSource(finalUrl) : 'manual',
-          meta,
-          secret,
-          sensitive: wallet ? true : sensitive,
-          folderIds,
-          filing: folderIds.length ? 'manual' : 'auto',
-        },
-        { autoFile: !wallet && !folderIds.length },
-      );
+      const item = await keepOpen(async () => {
+        const saved = await createItem(
+          {
+            type,
+            title: finalTitle,
+            text,
+            url: finalUrl,
+            source: finalUrl ? detectSource(finalUrl) : 'manual',
+            meta,
+            secret,
+            sensitive: wallet ? true : sensitive,
+            folderIds,
+            filing: folderIds.length ? 'manual' : 'auto',
+          },
+          { autoFile: !wallet && !folderIds.length },
+        );
+        await forgetDraft();
+        return saved;
+      });
       toast(wallet ? 'Saved to your Wallet' : 'Saved');
       if (!hasSession()) return;
       leaving.current = true;

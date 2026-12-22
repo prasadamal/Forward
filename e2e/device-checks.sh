@@ -170,6 +170,13 @@ if closed; then
   fi
 fi
 
+# The same while a note is half-written: it must be there again after unlocking.
+adb shell am force-stop $PKG; start > /dev/null
+if flow "A note, half-written" 21-half-written.yaml && closed; then
+  start > /dev/null
+  flow "Closed by Android in the middle of a note: after unlocking it is open again, and saves" 22-half-written-again.yaml
+fi
+
 # Opened the way people open it, from its icon. Android then keeps the app in memory when it is left with Back or
 # "Done"; opened by another app, or by "am start", it doesn't. Everything must work then too.
 icon() {

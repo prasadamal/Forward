@@ -1,6 +1,7 @@
 import React, { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBackCloses } from '../navigation/browserBack';
 import { radius, space, useTheme } from '../theme';
 import { KeyboardRoom, Txt } from './primitives';
 
@@ -22,6 +23,7 @@ export function Sheet({
 }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  useBackCloses(visible, onClose);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardRoom>

@@ -41,7 +41,22 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
 
 - **Locking.** The vault auto-locks after 0 s to 15 min in the background (default 1 min).
   Locking closes the database, zeroes the in-memory key, clears decrypted image caches and
-  temporary files, and wipes any secret still on the clipboard.
+  temporary files, and wipes any secret still on the clipboard (unless you set clearing to
+  "Never"). While a sheet Adukku opened itself is in front (photo or file picker, share sheet,
+  fingerprint question), it waits up to 2 minutes, or longer if you chose a longer time. Times
+  are measured with the phone's clock.
+- **Locking during a save.** The lock screen appears at once and the key is zeroed, but a save
+  that is already running (a shared video, an import, a login and its password) is finished
+  first, so nothing is left half written. The database stays open for that save only, for at
+  most 5 minutes while the app is in front (Android stops the app's clock in the background),
+  and closes right after it.
+- **Half-written items.** If you leave the app with an unsaved item open, what you typed is
+  put into the vault (encrypted, card numbers and passwords included) so that locking, or
+  Android closing the app, doesn't lose it. It opens again after the next unlock and is taken
+  out of the vault once you save or discard it.
+- **Sharing in while locked.** Something shared from another app while the vault is locked waits
+  in memory until you unlock ("1 item is waiting" on the lock screen). If Android closes Adukku
+  before that, it is not kept: share it again.
 - **Wrong passcodes.** Five tries, then waits of 30 s, 1 min, 5 min, 15 min and 1 h. The
   counter lives in secure storage, so restarting the app doesn't reset it.
 - **Secrets.** Card numbers, CVVs, PINs, passwords and secure notes live in a separate
@@ -68,14 +83,17 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
   picker's temporary copy is deleted straight after, and again at the next launch if the app
   was closed mid-import. A password-manager CSV is plain text: the app tells you to delete it.
 - **Imported files.** Shared or picked files are read into the encrypted database. The
-  temporary plaintext copies made by the share extension or pickers are then deleted, but only
-  inside the app's cache or App Group container, never your original files.
+  temporary plaintext copies made by the share extension or pickers are deleted once the bytes
+  are in the vault or the save has failed, and any left over (the app was closed first) at the
+  next launch. Only copies inside the app's cache or App Group container are deleted, never
+  your original files.
 
 ## Leaving the device
 
 - **Backups** are a full SQLCipher copy (`sqlcipher_export`) encrypted with a separate backup
-  password (PBKDF2-HMAC-SHA512, 256k rounds). Restoring merges into the current vault without
-  duplicates.
+  password (PBKDF2-HMAC-SHA512, 256k rounds). Making one asks for Face ID, fingerprint or the
+  passcode first, unless you turned off "Ask before showing secrets" (turning that off asks for
+  it too). Restoring merges into the current vault without duplicates.
 - **OS backups.** Android `allowBackup` is off. iOS device backups may contain `vault.db` and
   `keyring.db`, but they can't be opened without the device-bound pepper. A vault restored
   this way onto a new phone is detected as "belongs to another phone"; move vaults with a
@@ -145,6 +163,8 @@ The browser build (ariyoo.app/adukku) keeps the same model with browser parts:
   frames, no form posts. The service worker caches only the app's own files, never the vault.
 - **Backups** are `.adukku` files: the SQLite file encrypted with AES-256-GCM under
   PBKDF2-SHA256 (600,000 rounds) of the backup password.
+- **Back button.** All pages share one address, so the browser's history only holds "Adukku";
+  names of folders or items never appear in it.
 - **Limits:** browser storage can be cleared by the user or, for sites not added to the Home
   Screen, by Safari after weeks without use. A browser extension with access to the page can
   read the open vault.

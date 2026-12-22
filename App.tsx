@@ -2,12 +2,14 @@ import React, { useCallback, useEffect } from 'react';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold, useFonts } from '@expo-google-fonts/space-grotesk';
+import { useDraftAgain } from './src/store/draft';
 import { useVault } from './src/store/vault';
 import { usePrefs } from './src/store/prefs';
 import { useShareIntake } from './src/share/useShareIntake';
 import { useAutoLock } from './src/security/autoLock';
 import { applyScreenCapturePolicy, enableAppSwitcherPrivacy } from './src/security/privacy';
 import { flushClipboard } from './src/security/clipboard';
+import { useBrowserBack } from './src/navigation/browserBack';
 import { navigationRef } from './src/navigation/navigationRef';
 import { useReminders } from './src/reminders/useReminders';
 import { useAssistantLinks } from './src/assistant/useAssistantLinks';
@@ -88,6 +90,8 @@ function Shell() {
   useAssistantLinks(unlocked && navReady);
   useBillReminders(unlocked && navReady);
   useOccasionReminders(unlocked && navReady);
+  useBrowserBack(unlocked && navReady, navTick);
+  useDraftAgain(unlocked && navReady, navTick);
   useEffect(() => {
     if (!unlocked) setNavReady(false);
   }, [unlocked]);
