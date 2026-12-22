@@ -34,7 +34,7 @@ crashlog() {  # name: a crash (Java, native or JavaScript) or a freeze since the
 }
 attempt() {  # file
   local name="${1%.yaml}"
-  maestro test --format junit --output "$OUT/$name.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/$1" > "$OUT/$name.log" 2>&1
+  maestro test ${SHARED:+-e "SHARED=$SHARED"} --format junit --output "$OUT/$name.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/$1" > "$OUT/$name.log" 2>&1
 }
 why() {  # file: what went wrong, in the test tool's own words
   local name="${1%.yaml}"
@@ -137,6 +137,95 @@ link
 if flow "A search link opens the search, after unlocking" 16-search-link.yaml && flow "Back from the search" 17-search-link-again.yaml; then
   link
   flow "The same link opens the search again" 16-search-link.yaml
+fi
+
+# Android closes apps when it needs their memory, but keeps them in the list of recent apps. What was shared before that
+# must not be offered again, and something shared into the closed app must not be lost.
+closed() {
+  local pid
+  adb shell input keyevent KEYCODE_HOME; sleep 3
+  for _ in 1 2 3 4 5 6; do
+    adb shell am kill $PKG; sleep 2
+    pid=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r'); [ -z "$pid" ] && return 0
+    adb shell "su 0 kill -9 $pid" > /dev/null 2>&1; sleep 2 # what Android itself does when memory runs out
+    [ -z "$(adb shell pidof $PKG 2>/dev/null)" ] && return 0
+  done
+  say "- Note: Android would not close the app in the background, so this part was skipped"; return 1
+}
+adb shell am force-stop $PKG
+share "Kept only once, device test"
+SHARED="Kept only once" flow "Sharing opens the app: saved after unlocking" 18-shared-saved.yaml
+if closed; then
+  start > /dev/null; sleep 8; now=$(texts)
+  if echo "$now" | grep -q "Welcome back" && ! echo "$now" | grep -q "waiting"; then
+    say "- Closed by Android and opened again: what was shared before is not offered again: PASS"
+  else
+    say "- Closed by Android and opened again: what was shared before is not offered again: FAIL (on screen: $now)"; crashlog reopened
+  fi
+  if closed; then
+    share "Shared after Android closed the app, device test"
+    if shows "Shared after Android closed the app: it is waiting to be saved" "waiting . unlock to save"; then
+      SHARED="Shared after Android closed" flow "Unlocking saves it" 18-shared-saved.yaml
+    fi
+  fi
+fi
+
+# Opened the way people open it, from its icon. Android then keeps the app in memory when it is left with Back or
+# "Done"; opened by another app, or by "am start", it doesn't. Everything must work then too.
+icon() {
+  local at="" try
+  for try in 1 2 3; do
+    adb shell input keyevent KEYCODE_HOME; sleep 3
+    adb shell input swipe 540 1900 540 500 300; sleep 4
+    adb shell uiautomator dump /sdcard/home.xml > /dev/null 2>&1
+    at=$(adb shell cat /sdcard/home.xml 2>/dev/null | python3 "$E2E/centre_of.py" Adukku)
+    if [ -n "$at" ]; then adb shell input tap $at; sleep 6; return 0; fi
+  done
+  say "- Note: the app's icon could not be found on this phone's home screen, so the checks from there were skipped"; return 1
+}
+share_file() {  # file, its name on the phone, its type: shared the way a gallery or files app does
+  local id="" i uri
+  adb push "$1" "/sdcard/Download/$2" > /dev/null 2>&1
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$2")" > /dev/null 2>&1
+  for i in $(seq 1 15); do
+    id=$(adb shell content query --uri content://media/external/file --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep -F "_display_name=$2" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2)
+    [ -n "$id" ] && break; sleep 1
+  done
+  if [ -z "$id" ]; then say "- Note: $2 never reached the phone's files"; return 1; fi
+  uri="content://media/external/file/$id"
+  # A gallery puts the file in the intent's clip data with read access; "am start" can't, so it is also the intent's
+  # data, which the read access then covers.
+  adb shell am start -W -a android.intent.action.SEND -d "$uri" -t "$3" --eu android.intent.extra.STREAM "$uri" \
+    --grant-read-uri-permission -n $PKG/.MainActivity > "$OUT/share-file.txt" 2>&1
+  sleep 6
+}
+adb shell am force-stop $PKG
+if icon && flow "Opened from its icon" 15-unlock-only.yaml; then
+  share "First of two, device test"
+  SHARED="First of two" flow "Two things shared in a row: the first is saved" 18-shared-saved.yaml
+  flow "Done goes back to the other app" 19-shared-done.yaml
+  share "Second of two, device test"
+  SHARED="Second of two" flow "Two things shared in a row: the second is saved too" 18-shared-saved.yaml
+  flow "Done goes back to the other app again" 19-shared-done.yaml
+  if icon; then
+    shows "Opened again: the first page, not the last thing shared" "What are you looking for"
+    # Android 16: Back must still go back one page after the app was left with it.
+    adb shell input keyevent KEYCODE_BACK; sleep 3
+    if icon; then
+      link
+      flow "Left with the Back button and opened again: Back still goes back one page" 17-search-link-again.yaml
+    fi
+  fi
+  printf 'Tea, jaggery and rice, device test\n' > "$OUT/list.txt"
+  if share_file "$OUT/list.txt" "Tea shop list #1.txt" text/plain; then
+    SHARED="Tea shop list" flow "A text file shared in is saved as a file" 18-shared-saved.yaml
+    flow "Done after the text file" 19-shared-done.yaml
+  fi
+  python3 "$E2E/upright_photo.py" "$OUT/photo.jpg"
+  if share_file "$OUT/photo.jpg" "Lakeside device test.jpg" image/jpeg; then
+    SHARED="Lakeside device test" flow "A photo shared in is saved" 18-shared-saved.yaml &&
+      flow "The photo stands upright" 20-photo-size.yaml
+  fi
 fi
 
 # The largest text size Android offers.

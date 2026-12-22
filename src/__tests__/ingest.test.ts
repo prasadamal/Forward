@@ -149,6 +149,35 @@ describe('ingestShare', () => {
     expect([...(await repo.getBlob(clip.id, 'original'))!.data]).toEqual([1, 2, 3]);
   });
 
+  it('deletes our copy only once its bytes are in the vault, and also when saving fails', async () => {
+    const file = { uri: 'file:///cache/ticket.pdf', name: 'ticket.pdf', mimeType: 'application/pdf', size: 4, thumbnailUri: 'file:///cache/t.jpg' };
+    let savedFirst: number | undefined;
+    await ingestShare(
+      share({ files: [file] }),
+      deps({
+        deleteImportedCopy: uri => {
+          savedFirst ??= (db.raw.exec('SELECT COUNT(*) FROM blobs')[0].values[0][0] as number) ?? 0;
+          deleted.push(uri);
+        },
+      }),
+    );
+    expect(savedFirst).toBe(1);
+    expect(deleted).toEqual(['file:///cache/ticket.pdf', 'file:///cache/t.jpg']);
+
+    deleted = [];
+    jest.spyOn(repo, 'createItem').mockRejectedValueOnce(new Error('disk full'));
+    const [o] = await ingestShare(share({ files: [file] }), deps());
+    expect(o).toEqual({ status: 'failed', reason: 'error', name: 'ticket.pdf' });
+    expect(deleted).toEqual(['file:///cache/ticket.pdf', 'file:///cache/t.jpg']);
+  });
+
+  it('something saved but not sorted counts as saved: a retry would make a second copy', async () => {
+    jest.spyOn(repo, 'setItemFolders').mockRejectedValueOnce(new Error('busy'));
+    const [o] = await ingestShare(share({ text: 'Biryani places in Bangalore to try' }), deps());
+    expect(o.status).toBe('saved');
+    expect(await repo.listItems()).toHaveLength(1);
+  });
+
   it('reports photos that are too large to read, with the limit', async () => {
     const outcomes = await ingestShare(
       share({ files: [{ uri: 'file:///cache/huge.gif', name: 'huge.gif', mimeType: 'image/gif' }] }),

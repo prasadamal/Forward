@@ -77,7 +77,10 @@ export function VideoPlayerScreen() {
     let tmp: string | null = null;
     openBlobAsFile(itemId, mime => fileName ?? `video.${mime.split('/')[1] ?? 'mp4'}`)
       .then(opened => {
-        if (!opened) return;
+        if (!opened) {
+          setFailed(true);
+          return;
+        }
         tmp = opened.uri;
         if (!alive) deleteQuietly(tmp);
         else setUri(tmp);

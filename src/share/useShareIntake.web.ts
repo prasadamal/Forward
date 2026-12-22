@@ -42,7 +42,7 @@ function takeSharedFromAddress(): Shared | null {
   return title || text || url ? { title, text, url } : null;
 }
 
-export function useShareIntake(onShare: (share: IncomingShare) => void): void {
+export function useShareIntake(onShare: (share: IncomingShare) => void, _onUnreadable?: () => void): void {
   const latest = useRef(onShare);
   latest.current = onShare;
 

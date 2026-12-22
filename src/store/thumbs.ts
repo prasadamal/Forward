@@ -21,7 +21,11 @@ function remember(key: string, uri: string) {
   }
 }
 
+/** Goes up with every clear, so a picture that finishes loading after the vault locked isn't kept. */
+let generation = 0;
+
 export function clearThumbCache(): void {
+  generation++;
   cache.clear();
   inflight.clear();
 }
@@ -36,9 +40,11 @@ export async function loadImageUri(itemId: string, kind: BlobKind): Promise<stri
   if (hit) return hit;
   const pending = inflight.get(key);
   if (pending) return pending;
+  const started = generation;
   const task = (async () => {
     if (!hasSession()) return null;
     const blob = await getSession().repo.getBlob(itemId, kind);
+    if (generation !== started) return null;
     if (!blob || !blob.mime.startsWith('image/')) return null;
     const uri = dataUri(blob.mime, blob.data);
     // Full-size images are large; only cache thumbnails long-term.

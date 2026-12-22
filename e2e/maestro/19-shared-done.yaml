@@ -1,0 +1,7 @@
+appId: app.ariyoo.adukku
+name: Done, back to the app it was shared from
+---
+- scrollUntilVisible:
+    element: "Done"
+    direction: DOWN
+- tapOn: "Done"

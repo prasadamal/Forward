@@ -2,7 +2,7 @@ import React from 'react';
 import { AppState } from 'react-native';
 import { useAssistantLinks } from '../assistant/useAssistantLinks';
 import { navigationRef } from '../navigation/navigationRef';
-import { useAutoLock } from '../security/autoLock';
+import { MAX_SUSPENDED_MS, useAutoLock, withAutoLockSuspended } from '../security/autoLock';
 import { keyring } from '../store/session';
 import { useVault } from '../store/vault';
 import type { Item } from '../types';
@@ -100,6 +100,65 @@ describe('leaving the app and coming back', () => {
     expect(lock).toHaveBeenCalledTimes(1);
     expect(onForeground).toHaveBeenLastCalledWith(true);
     close();
+  });
+
+  it('one of our own sheets (a photo picker) holds the lock off, for two minutes at most', async () => {
+    const lock = jest.fn();
+    const onHide = jest.fn();
+    const close = run(() => useAutoLock({ enabled: true, seconds: 0, lock, onHide }));
+    const pick = async (ms: number) => {
+      let choose: () => void = () => undefined;
+      const sheet = withAutoLockSuspended(() => new Promise<void>(r => (choose = r)));
+      change('background');
+      now += ms;
+      // The picker reports what was chosen before the app is back in front.
+      choose();
+      await sheet;
+      change('active');
+    };
+    await pick(MAX_SUSPENDED_MS - 1);
+    expect(onHide).not.toHaveBeenCalled();
+    expect(lock).not.toHaveBeenCalled();
+    await pick(MAX_SUSPENDED_MS);
+    expect(lock).toHaveBeenCalledTimes(1);
+    // Without a sheet, "lock at once" means at once.
+    change('background');
+    expect(onHide).toHaveBeenCalledTimes(1);
+    expect(lock).toHaveBeenCalledTimes(2);
+    close();
+  });
+
+  it('a vault that finishes opening after the app was left is covered, or locked', () => {
+    const lock = jest.fn();
+    const onHide = jest.fn();
+    let enabled = false;
+    let seconds = 60;
+    const Host = () => {
+      useAutoLock({ enabled, seconds, lock, onHide });
+      return null;
+    };
+    let view: { update: (el: React.ReactElement) => void; unmount: () => void };
+    act(() => {
+      view = create(<Host />);
+    });
+    const unlockTooLate = (delay: number) => {
+      enabled = false;
+      seconds = delay;
+      act(() => view.update(<Host />));
+      change('background');
+      enabled = true;
+      act(() => view.update(<Host />));
+    };
+    unlockTooLate(60);
+    expect(onHide).toHaveBeenCalledTimes(1);
+    expect(lock).not.toHaveBeenCalled();
+    now += 60_000;
+    change('active');
+    expect(lock).toHaveBeenCalledTimes(1);
+
+    unlockTooLate(0);
+    expect(lock).toHaveBeenCalledTimes(2);
+    act(() => view.unmount());
   });
 });
 

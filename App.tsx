@@ -17,7 +17,7 @@ import AppNavigator from './src/navigation/AppNavigator';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import LockScreen from './src/screens/LockScreen';
 import { BootScreen, CoverScreen, FailedScreen, OrphanedScreen } from './src/screens/GateScreens';
-import { ToastHost } from './src/ui/Toast';
+import { toast, ToastHost } from './src/ui/Toast';
 import { AlertHost } from './src/ui/AlertHost';
 import { isWeb, setupPlatform } from './src/platform/setup';
 import { useTheme } from './src/theme';
@@ -62,10 +62,14 @@ function Shell() {
     void applyScreenCapturePolicy(status !== 'unlocked' || settings.blockScreenshots);
   }, [status, settings.blockScreenshots]);
 
-  useShareIntake(useCallback((share: IncomingShare) => enqueueShare(share), [enqueueShare]));
+  useShareIntake(
+    useCallback((share: IncomingShare) => enqueueShare(share), [enqueueShare]),
+    useCallback(() => toast('Couldn’t read what was shared. Try sharing it again', 'alert-circle'), []),
+  );
 
   useAutoLock({
-    enabled: status === 'unlocked',
+    // Not during first-run setup: a lock there would strand its last steps.
+    enabled: status === 'unlocked' && !onboarding,
     seconds: settings.autoLockSeconds,
     lock: () => {
       setCovered(true);
@@ -111,7 +115,7 @@ function Shell() {
   return (
     <>
       {content}
-      {covered ? <CoverScreen /> : null}
+      {covered && status === 'unlocked' ? <CoverScreen /> : null}
       <ToastHost />
       {isWeb ? <AlertHost /> : null}
     </>

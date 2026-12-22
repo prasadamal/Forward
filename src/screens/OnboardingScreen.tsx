@@ -96,7 +96,8 @@ export default function OnboardingScreen() {
 
   const enableBio = async () => {
     setBusy(true);
-    const ok = await setBiometrics(true);
+    // Whatever goes wrong here can be turned on later; this step must not get stuck.
+    const ok = await setBiometrics(true).catch(() => false);
     setBusy(false);
     if (!ok) setError(`${capitalize(biometricLabel(support?.kind ?? 'none'))} couldn’t be turned on. You can try again in Settings.`);
     setStep('done');
@@ -241,11 +242,11 @@ export default function OnboardingScreen() {
     <Screen edges={['top', 'bottom', 'left', 'right']}>
       <StepBody typing={kind === 'password'} style={{ paddingHorizontal: space.xl, paddingTop: space.xl }}>
         {confirming ? (
-          <Pressable onPress={() => { setStep('create'); setFirst(''); setSecond(''); }} accessibilityRole="button" hitSlop={10}>
+          <Pressable onPress={() => { setStep('create'); setFirst(''); setSecond(''); }} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
             <Ionicons name="chevron-back" size={26} color={c.accent} />
           </Pressable>
         ) : (
-          <Pressable onPress={() => setStep('welcome')} accessibilityRole="button" hitSlop={10}>
+          <Pressable onPress={() => setStep('welcome')} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
             <Ionicons name="chevron-back" size={26} color={c.accent} />
           </Pressable>
         )}

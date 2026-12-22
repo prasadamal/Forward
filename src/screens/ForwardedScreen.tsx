@@ -6,6 +6,7 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
+import { keepOpen } from '../store/session';
 import { useFolderTree, useItem } from '../store/selectors';
 import { IngestOutcome } from '../ingest/ingest';
 import { exportKind } from '../import/guides';
@@ -242,21 +243,31 @@ export default function ForwardedScreen() {
   const allDuplicates = !!outcomes?.length && outcomes.every(o => o.status === 'duplicate');
   const pickItem = pickFor ? items.find(i => i.id === pickFor) : undefined;
 
+  const finishing = useRef(false);
   const finish = async () => {
-    if (single && note.trim()) {
-      const current = items.find(i => i.id === single.itemId);
-      if (current) {
-        await updateItem(current.id, { text: [current.text, note.trim()].filter(Boolean).join('\n\n') });
-        // A note like "Bangalore food" helps sort items that weren't recognised.
-        if (current.filing === 'auto') await refileItem(current.id);
+    if (finishing.current) return; // a second tap must not add the note twice
+    finishing.current = true;
+    const words = note.trim();
+    if (single && words) {
+      try {
+        await keepOpen(async () => {
+          const current = useVault.getState().items.find(i => i.id === single.itemId);
+          if (!current) return;
+          await updateItem(current.id, { text: [current.text, words].filter(Boolean).join('\n\n') });
+          // A note like "Bangalore food" helps sort items that weren't recognised.
+          if (current.filing === 'auto') await refileItem(current.id).catch(() => undefined);
+        });
+      } catch (e) {
+        finishing.current = false;
+        Alert.alert('Couldn’t save the note', e instanceof Error ? e.message : String(e));
+        return;
       }
     }
-    if (share?.origin === 'share' && Platform.OS === 'android') {
-      // Return to the app the user shared from.
-      BackHandler.exitApp();
-      return;
-    }
+    // Close this page first. Left open behind the other app, it would hide the next thing they share.
     nav.goBack();
+    if (share?.origin === 'share' && Platform.OS === 'android' && !useVault.getState().pendingShares.length) {
+      BackHandler.exitApp(); // back to the app they shared from
+    }
   };
 
   const title = !share

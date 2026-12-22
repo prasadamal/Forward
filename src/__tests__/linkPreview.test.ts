@@ -122,6 +122,11 @@ describe('fetchLinkPreview', () => {
     await expect(fetchLinkPreview('https://example.com', { fetchFn })).resolves.toEqual({});
   });
 
+  it('does not make up a YouTube picture while offline, so the video gets its title later', async () => {
+    const fetchFn = fakeFetch({ 'https://': new Error('Network request failed') });
+    await expect(fetchLinkPreview('https://youtu.be/dQw4w9WgXcQ', { fetchFn })).resolves.toEqual({ siteName: 'YouTube' });
+  });
+
   it('drops useless titles', async () => {
     const fetchFn = fakeFetch({ 'https://example.com': htmlResponse('<title>Log in</title>') });
     const p = await fetchLinkPreview('https://example.com', { fetchFn });

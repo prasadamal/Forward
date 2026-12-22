@@ -1,12 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { RouteProp, useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
 import { useFolderTree, useItem } from '../store/selectors';
-import { getSession } from '../store/session';
+import { getSession, hasSession, keepOpen } from '../store/session';
 import { CardKind, CardMeta, isWalletType, ItemSecret, ItemType } from '../types';
 import { pathLabel } from '../folders/tree';
 import { TYPE_INFO } from '../constants/palette';
@@ -117,24 +117,54 @@ export default function EditItemScreen() {
 
   // Load secrets once; later store refreshes must not overwrite what the user is typing.
   const editId = existing?.id;
+  // Until they are here, saving would put an empty password over the stored one.
+  const [secretsReady, setSecretsReady] = useState(!editId || !wallet);
+  const hidden = JSON.stringify([number, cvv, pin, password, totp, loginNotes, secretNote]);
+  const [hiddenBefore, setHiddenBefore] = useState(hidden);
   useEffect(() => {
     if (!editId || !wallet) return;
     let alive = true;
-    getSecret(editId).then(s => {
-      if (!s || !alive) return;
-      setNumber(s.card?.number ?? '');
-      setCvv(s.card?.cvv ?? '');
-      setPin(s.card?.pin ?? '');
-      setLoaded(s);
-      setPassword(s.login?.password ?? '');
-      setTotp(s.login?.totp ?? '');
-      if (s.login) setLoginNotes(s.note ?? '');
-      setSecretNote(s.note ?? '');
-    });
+    getSecret(editId)
+      .then(s => {
+        if (!alive) return;
+        const { number: n = '', cvv: v = '', pin: p = '' } = s?.card ?? {};
+        const { password: w = '', totp: t = '' } = s?.login ?? {};
+        const note = s?.note ?? '';
+        setNumber(n);
+        setCvv(v);
+        setPin(p);
+        setLoaded(s);
+        setPassword(w);
+        setTotp(t);
+        setLoginNotes(s?.login ? note : '');
+        setSecretNote(note);
+        setHiddenBefore(JSON.stringify([n, v, p, w, t, s?.login ? note : '', note]));
+        setSecretsReady(true);
+      })
+      .catch(() => {
+        // Save stays off, so nothing can be overwritten.
+        if (alive && hasSession()) Alert.alert('Couldn’t open this item', 'Go back and try again.');
+      });
     return () => {
       alive = false;
     };
   }, [editId, wallet, getSecret]);
+
+  // Leaving with something typed (also with a swipe or the phone's Back button) asks first.
+  const plain = JSON.stringify([title, text, url, sensitive, folderIds, holder, expiry, issuer, kind, theme, website, username]);
+  const [plainBefore] = useState(plain);
+  const leaving = useRef(false);
+  usePreventRemove(plain !== plainBefore || hidden !== hiddenBefore, ({ data }) => {
+    if (leaving.current) {
+      // Just saved: this is only switched off by the next render.
+      nav.dispatch(data.action);
+      return;
+    }
+    Alert.alert('Discard changes?', 'What you typed here hasn’t been saved.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => nav.dispatch(data.action) },
+    ]);
+  });
 
   const brand = useMemo(() => detectBrand(number), [number]);
   const previewMeta: CardMeta = {
@@ -160,7 +190,9 @@ export default function EditItemScreen() {
       const d = digitsOnly(number);
       if (d.length < 12 || d.length > 19) e.number = 'Card numbers have 12–19 digits';
       if (expiry && !checkExpiry(expiry).valid) e.expiry = 'Use MM/YY';
-      if (cvv && !/^\d{3,4}$/.test(cvv)) e.cvv = '3 or 4 digits';
+      // Known brands have a fixed length: after changing the number, the old CVV may no longer fit.
+      if (cvv && brand === 'other' && !/^\d{3,4}$/.test(cvv)) e.cvv = '3 or 4 digits';
+      if (cvv && brand !== 'other' && cvv.length !== cvvLength(brand)) e.cvv = `${cvvLength(brand)} digits for ${BRAND_LABEL[brand]}`;
       if (pin && !/^\d{4,6}$/.test(pin)) e.pin = '4–6 digits';
     }
     if (type === 'login' && !password && !username) e.username = 'Add a username or password';
@@ -215,19 +247,24 @@ export default function EditItemScreen() {
       }
 
       if (isEdit && existing) {
-        await updateItem(existing.id, {
-          title: finalTitle || existing.title,
-          text,
-          meta,
-          sensitive: wallet ? true : sensitive,
-          ...(type === 'link' && finalUrl ? { url: finalUrl, source: detectSource(finalUrl) } : {}),
+        // Together: the app locking itself halfway must not leave a new card number with the old CVV.
+        await keepOpen(async () => {
+          await updateItem(existing.id, {
+            title: finalTitle || existing.title,
+            text,
+            meta,
+            sensitive: wallet ? true : sensitive,
+            ...(type === 'link' && finalUrl ? { url: finalUrl, source: detectSource(finalUrl) } : {}),
+          });
+          if (secret) await setSecret(existing.id, secret);
+          const sameFolders =
+            folderIds.length === existing.folderIds.length && folderIds.every(f => existing.folderIds.includes(f));
+          if (!sameFolders) await setItemFolders(existing.id, folderIds);
         });
-        if (secret) await setSecret(existing.id, secret);
-        const sameFolders =
-          folderIds.length === existing.folderIds.length && folderIds.every(f => existing.folderIds.includes(f));
-        if (!sameFolders) await setItemFolders(existing.id, folderIds);
-        if (type === 'link' && finalUrl && finalUrl !== existing.url) enrich(existing.id);
         toast('Saved');
+        if (!hasSession()) return; // locked meanwhile: there is no page to go back to
+        if (type === 'link' && finalUrl && finalUrl !== existing.url) enrich(existing.id);
+        leaving.current = true;
         nav.goBack();
         return;
       }
@@ -238,7 +275,13 @@ export default function EditItemScreen() {
           setSaving(false);
           Alert.alert('Already saved', 'This link is already in your vault.', [
             { text: 'OK', style: 'cancel' },
-            { text: 'Open it', onPress: () => nav.replace('Item', { itemId: dup.id }) },
+            {
+              text: 'Open it',
+              onPress: () => {
+                leaving.current = true;
+                nav.replace('Item', { itemId: dup.id });
+              },
+            },
           ]);
           return;
         }
@@ -260,6 +303,8 @@ export default function EditItemScreen() {
         { autoFile: !wallet && !folderIds.length },
       );
       toast(wallet ? 'Saved to your Wallet' : 'Saved');
+      if (!hasSession()) return;
+      leaving.current = true;
       nav.replace('Item', { itemId: item.id });
     } catch (e) {
       Alert.alert('Couldn’t save', e instanceof Error ? e.message : String(e));
@@ -289,7 +334,7 @@ export default function EditItemScreen() {
           onBack={() => nav.goBack()}
           backLabel="Cancel"
           title={heading}
-          right={<Button title="Save" compact onPress={save} loading={saving} />}
+          right={<Button title="Save" compact onPress={save} loading={saving || !secretsReady} />}
         />
         <Scroll>
           {type === 'card' ? (

@@ -16,6 +16,7 @@ import { alpha, space, useTheme } from '../theme';
 import { Header, ListRow, Screen, Scroll, Section, Txt } from '../ui/primitives';
 import { ChoiceSheet } from '../ui/ChoiceSheet';
 import { toast } from '../ui/Toast';
+import { useReveal } from '../ui/useReveal';
 import { sortItems, useFolderTree } from '../store/selectors';
 import { shareMemoryFile } from '../memory/shareOut';
 import { describeStatus, getOnDeviceStatus, OnDeviceStatus } from '../memory/onDeviceAI';
@@ -52,6 +53,7 @@ export default function SettingsScreen() {
   const items = useVault(s => s.items);
   const folders = useVault(s => s.folders);
   const updateSettings = useVault(s => s.updateSettings);
+  const { ensure, prompt } = useReveal('Show secrets without asking', 'Needed to turn this off.');
   const setBiometrics = useVault(s => s.setBiometrics);
   const lock = useVault(s => s.lock);
   const eraseVault = useVault(s => s.eraseVault);
@@ -95,9 +97,15 @@ export default function SettingsScreen() {
   const trashed = items.filter(i => i.trashedAt).length;
 
   const toggleBio = async (on: boolean) => {
-    const ok = await setBiometrics(on);
-    if (on && !ok) Alert.alert(`Couldn’t turn on ${bioName}`, `Check that ${bioName} is set up in your phone’s settings.`);
-    else toast(on ? `${capitalize(bioName)} is on` : `${capitalize(bioName)} is off`);
+    const ok = await setBiometrics(on).catch(() => false);
+    if (ok) toast(on ? `${capitalize(bioName)} is on` : `${capitalize(bioName)} is off`);
+    else if (on) Alert.alert(`Couldn’t turn on ${bioName}`, `Check that ${bioName} is set up in your phone’s settings.`);
+    else Alert.alert(`Couldn’t turn off ${bioName}`, 'Please try again.');
+  };
+
+  const setRevealNeedsAuth = async (on: boolean) => {
+    // Turning it off opens every secret, so that asks once more.
+    if (on || (await ensure())) await updateSettings({ revealNeedsAuth: on });
   };
 
   const erase = () =>
@@ -163,7 +171,7 @@ export default function SettingsScreen() {
               subtitle="Card numbers, CVVs and passwords"
               icon="eye-off-outline"
               switchValue={settings.revealNeedsAuth}
-              onSwitch={v => void updateSettings({ revealNeedsAuth: v })}
+              onSwitch={v => void setRevealNeedsAuth(v)}
             />
             {WEB ? null : (
             <ListRow
@@ -349,6 +357,7 @@ export default function SettingsScreen() {
         onChoose={v => void setTheme(v)}
         onClose={() => setSheet(null)}
       />
+      {prompt}
     </Screen>
   );
 }

@@ -17,6 +17,7 @@ export default function ChangePasscodeScreen() {
   const currentKind = useVault(s => s.keyringState?.passcodeKind ?? 'pin');
   const biometrics = useVault(s => !!s.keyringState?.biometrics);
   const verifyPasscode = useVault(s => s.verifyPasscode);
+  const passcodeProblem = useVault(s => s.passcodeProblem);
   const changePasscode = useVault(s => s.changePasscode);
   const [step, setStep] = useState<Step>('verify');
   const [kind, setKind] = useState<PasscodeKind>(currentKind);
@@ -39,11 +40,11 @@ export default function ChangePasscodeScreen() {
     setError(null);
     if (step === 'verify') {
       setBusy(true);
-      const ok = await verifyPasscode(v);
+      const ok = await verifyPasscode(v).catch(() => false);
       setBusy(false);
       setValue('');
       if (ok) setStep('create');
-      else setError('That’s not your current passcode.');
+      else setError(passcodeProblem());
       return;
     }
     if (step === 'create') {

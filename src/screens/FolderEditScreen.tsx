@@ -5,8 +5,9 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
+import { keepOpen } from '../store/session';
 import { useFolderTree } from '../store/selectors';
-import { pathLabel } from '../folders/tree';
+import { getDescendantIds, pathLabel } from '../folders/tree';
 import { FOLDER_EMOJIS } from '../constants/palette';
 import { normalizePhrase } from '../organizer/text';
 import { radius, space, useTheme } from '../theme';
@@ -55,8 +56,10 @@ export default function FolderEditScreen() {
     setSaving(true);
     try {
       if (existing) {
-        await updateFolder(existing.id, { name: name.trim(), emoji, keywords: effectiveKeywords });
-        if (parentId !== existing.parentId) await moveFolder(existing.id, parentId);
+        await keepOpen(async () => {
+          await updateFolder(existing.id, { name: name.trim(), emoji, keywords: effectiveKeywords });
+          if (parentId !== existing.parentId) await moveFolder(existing.id, parentId);
+        });
         toast('Folder saved');
         nav.goBack();
       } else {
@@ -72,23 +75,25 @@ export default function FolderEditScreen() {
 
   const remove = () => {
     if (!existing) return;
+    const gone = [existing.id, ...getDescendantIds(tree, existing.id)];
+    const removeWith = async (items: 'keep' | 'trash') => {
+      try {
+        await deleteFolder(existing.id, items);
+      } catch (e) {
+        Alert.alert('Couldn’t delete the folder', e instanceof Error ? e.message : String(e));
+        return;
+      }
+      // Close this page, and the deleted folder's own page if that is the one below. After a long press on a folder
+      // in a list, the list is below, and it stays.
+      const { routes, index } = nav.getState();
+      const below = routes[index - 1];
+      const wasInside = below?.name === 'Folder' && gone.includes((below.params as RootStackParamList['Folder']).folderId);
+      nav.pop(wasInside ? 2 : 1);
+    };
     Alert.alert(`Delete “${existing.name}”?`, 'Subfolders are deleted too. What about the items inside?', [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Keep items',
-        onPress: async () => {
-          await deleteFolder(existing.id, 'keep');
-          nav.pop(2);
-        },
-      },
-      {
-        text: 'Move items to Trash',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteFolder(existing.id, 'trash');
-          nav.pop(2);
-        },
-      },
+      { text: 'Keep items', onPress: () => void removeWith('keep') },
+      { text: 'Move items to Trash', style: 'destructive', onPress: () => void removeWith('trash') },
     ]);
   };
 

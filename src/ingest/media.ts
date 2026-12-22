@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import type { ImageRef } from 'expo-image-manipulator';
 import { StoredBlob } from '../types';
 import { newId } from '../utils/ids';
 import { FileTooLargeError, MAX_FILE_BYTES, MAX_WHOLE_READ_BYTES, PART_BYTES, PreparedImage } from './mediaTypes';
@@ -113,10 +114,18 @@ async function scaled(
   height: number | undefined,
   compress: number,
 ): Promise<{ blob: StoredBlob; tmpUri: string }> {
-  const ctx = ImageManipulator.manipulate(uri);
-  const landscape = (width ?? 1) >= (height ?? 1);
-  if (!width || !height || Math.max(width, height) > maxSide) {
-    ctx.resize(landscape ? { width: maxSide } : { height: maxSide });
+  let source: string | ImageRef = uri;
+  if (!width || !height) {
+    // Unknown size (a downloaded preview picture, some shared photos): measure it. Guessing blew small
+    // pictures up to maxSide and treated every upright one as a wide one.
+    const measured = await ImageManipulator.manipulate(uri).renderAsync();
+    width = measured.width;
+    height = measured.height;
+    source = measured;
+  }
+  const ctx = ImageManipulator.manipulate(source);
+  if (Math.max(width, height) > maxSide) {
+    ctx.resize(width >= height ? { width: maxSide } : { height: maxSide });
   }
   const image = await ctx.renderAsync();
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress });
@@ -278,4 +287,12 @@ export function clearLeftoverTempFiles(): void {
   // Copies made by the file picker (an imported passwords CSV, a backup) if the app
   // closed before it could delete them.
   removeCacheDir('DocumentPicker');
+}
+
+/**
+ * Removes the copies of files that other apps shared in (Android, see patches/expo-share-intent) if Adukku closed
+ * before they were saved. Only for the very start of the app: later ones may still be waiting for the vault to open.
+ */
+export function clearLeftoverShares(): void {
+  removeCacheDir('shared');
 }

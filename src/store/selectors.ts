@@ -43,6 +43,44 @@ export function sortItems(items: Item[]): Item[] {
 }
 
 /**
+ * Normalised search text per item, cached by object identity: items are
+ * immutable store objects, so an edit produces a new object and a fresh entry.
+ * Folder paths are part of the text, so the cache is per folder tree.
+ */
+const haystacks = new WeakMap<FolderTree, WeakMap<Item, string>>();
+
+function haystackFor(item: Item, tree: FolderTree): string {
+  let byItem = haystacks.get(tree);
+  if (!byItem) {
+    byItem = new WeakMap();
+    haystacks.set(tree, byItem);
+  }
+  let hay = byItem.get(item);
+  if (hay === undefined) {
+    const meta = item.meta;
+    hay = normalizeText(
+      [
+        item.title,
+        item.sensitive ? '' : item.text,
+        item.url,
+        item.tags.join(' '),
+        item.folderIds.map(id => pathLabel(tree, id)).join(' '),
+        meta.link?.author,
+        meta.link?.siteName,
+        item.sensitive ? '' : meta.link?.description,
+        meta.media?.fileName,
+        meta.card ? `${meta.card.issuer} ${meta.card.brand} ${meta.card.holder}` : '',
+        meta.login ? `${meta.login.username} ${meta.login.website}` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+    byItem.set(item, hay);
+  }
+  return hay;
+}
+
+/**
  * Search over titles, notes, links, tags and folder names. Every word must
  * match somewhere. Secrets are never searched (they aren't in memory).
  */
@@ -51,25 +89,7 @@ export function searchItems(items: Item[], tree: FolderTree, query: string): Ite
   if (!words.length) return [];
   return items.filter(item => {
     if (item.trashedAt) return false;
-    const folderNames = item.folderIds.map(id => pathLabel(tree, id)).join(' ');
-    const meta = item.meta;
-    const hay = normalizeText(
-      [
-        item.title,
-        item.sensitive ? '' : item.text,
-        item.url,
-        item.tags.join(' '),
-        folderNames,
-        meta.link?.author,
-        meta.link?.siteName,
-        meta.link?.description,
-        meta.media?.fileName,
-        meta.card ? `${meta.card.issuer} ${meta.card.brand} ${meta.card.holder}` : '',
-        meta.login ? `${meta.login.username} ${meta.login.website}` : '',
-      ]
-        .filter(Boolean)
-        .join(' '),
-    );
+    const hay = haystackFor(item, tree);
     return words.every(w => hay.includes(` ${w}`));
   });
 }

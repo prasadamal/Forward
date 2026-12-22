@@ -1,5 +1,5 @@
 import { VaultRepository } from '../db/repository';
-import { IncomingShare, ItemType, StoredBlob, VaultSettings } from '../types';
+import { IncomingShare, Item, ItemType, StoredBlob, VaultSettings } from '../types';
 import { draftsFromShare, ItemDraft } from './drafts';
 import { LinkPreview } from './linkPreview';
 import { autoFileItem, classifyInputFor, pruneEmptyAutoFolders } from '../organizer/fileItem';
@@ -30,7 +30,30 @@ export interface IngestDeps {
   onChange: () => void;
 }
 
+/** Saves one draft, then sorts it into folders. */
 async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string): Promise<IngestOutcome> {
+  let stored: Awaited<ReturnType<typeof storeDraft>>;
+  try {
+    stored = await storeDraft(draft, deps, folderId);
+  } finally {
+    // Our plaintext copy goes once its bytes are in the vault (or the save failed), and not before.
+    if (draft.file) deps.deleteImportedCopy(draft.file.uri);
+    if (draft.file?.thumbnailUri) deps.deleteImportedCopy(draft.file.thumbnailUri);
+  }
+  if (!('item' in stored)) return stored;
+  const { item } = stored;
+
+  if (!folderId && deps.settings().autoFile) {
+    try {
+      await autoFileItem(deps.repo, item.id, classifyInputFor(item, { hint: draft.hint }));
+    } catch {
+      // Saved, just not sorted: it waits in the Inbox. Calling it a failure would invite a second copy.
+    }
+  }
+  return { status: 'saved', itemId: item.id, type: item.type };
+}
+
+async function storeDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string): Promise<IngestOutcome | { item: Item }> {
   const { repo } = deps;
 
   if (draft.type === 'link' && draft.url) {
@@ -51,7 +74,6 @@ async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string):
   // Unknown size: stream it too, so nothing big is ever read whole by accident.
   const streamed = !!file && draft.type !== 'image' && (fileSize === undefined || fileSize > INLINE_MAX_BYTES);
   if (file && fileSize !== undefined && fileSize > MAX_FILE_BYTES) {
-    deps.deleteImportedCopy(file.uri);
     return { status: 'failed', reason: 'too-large', name: file.name, limit: MAX_FILE_BYTES };
   }
   if (file && !streamed) {
@@ -70,8 +92,6 @@ async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string):
     } catch (e) {
       if (e instanceof FileTooLargeError) return { status: 'failed', reason: 'too-large', name: file.name, limit: e.limit };
       return { status: 'failed', reason: 'unreadable', name: file.name };
-    } finally {
-      deps.deleteImportedCopy(file.uri);
     }
   }
 
@@ -111,15 +131,9 @@ async function saveDraft(draft: ItemDraft, deps: IngestDeps, folderId?: string):
       await repo.deleteItems([item.id]);
       if (e instanceof FileTooLargeError) return { status: 'failed', reason: 'too-large', name: file.name, limit: e.limit };
       return { status: 'failed', reason: 'unreadable', name: file.name };
-    } finally {
-      deps.deleteImportedCopy(file.uri);
     }
   }
-
-  if (!folderId && deps.settings().autoFile) {
-    await autoFileItem(repo, item.id, classifyInputFor(item, { hint: draft.hint }));
-  }
-  return { status: 'saved', itemId: item.id, type: item.type };
+  return { item };
 }
 
 /** Saves everything in a share. Link previews are fetched afterwards by `enrichLink`. */

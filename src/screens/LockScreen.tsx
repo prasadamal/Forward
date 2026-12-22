@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVault } from '../store/vault';
@@ -43,25 +43,31 @@ export default function LockScreen() {
   const tryBiometrics = useCallback(async () => {
     if (!bioEnabled || busy) return;
     setBusy(true);
-    let result;
-    try {
-      result = await unlockWithBiometrics();
-    } catch {
-      setError('Couldn’t use biometrics. Enter your passcode.');
-      return;
-    } finally {
-      setBusy(false);
-    }
-    if (!result.ok && result.reason === 'invalidated') {
+    const result = await unlockWithBiometrics();
+    setBusy(false);
+    if (result.ok) return;
+    if (result.reason === 'invalidated') {
       setError(`${capitalize(biometricLabel(bioKind))} changed on this device, so it was turned off. Use your passcode, then turn it back on in Settings.`);
+    } else if (result.reason === 'unavailable') {
+      setError(`Couldn’t use ${biometricLabel(bioKind)} just now. Enter your ${isPin ? 'PIN' : 'password'}.`);
     }
-  }, [bioEnabled, busy, unlockWithBiometrics, bioKind]);
+  }, [bioEnabled, busy, unlockWithBiometrics, bioKind, isPin]);
 
   useEffect(() => {
-    if (bioEnabled && !autoPrompted.current && lockedFor === 0) {
+    if (!bioEnabled || autoPrompted.current || lockedFor > 0) return;
+    const ask = () => {
       autoPrompted.current = true;
       void tryBiometrics();
+    };
+    if (AppState.currentState === 'active') {
+      ask();
+      return;
     }
+    // Locked while the app was off the screen: phones refuse the question until it is back in front.
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active' && !autoPrompted.current) ask();
+    });
+    return () => sub.remove();
   }, [bioEnabled, lockedFor, tryBiometrics]);
 
   const submit = async (passcode: string) => {

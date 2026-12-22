@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { shareFile } from '../actions/shareFile';
 import { useNavigation } from '@react-navigation/native';
 import { deleteExportedBackup, useVault } from '../store/vault';
+import { hasSession } from '../store/session';
+import { deleteImportedCopy } from '../ingest/media';
 import { withAutoLockSuspended } from '../security/autoLock';
 import { BackupFormatError, MIN_BACKUP_PASSWORD, WrongBackupPasswordError } from '../db/backup';
 import { checkBackupFile } from '../db/backupFile';
@@ -11,6 +13,7 @@ import { passwordStrength } from '../wallet/passwords';
 import { space, useTheme } from '../theme';
 import { Button, Card, Header, KeyboardRoom, Screen, Scroll, TextField, Txt } from '../ui/primitives';
 import { toast } from '../ui/Toast';
+import { useReveal } from '../ui/useReveal';
 
 export default function BackupScreen() {
   const { c } = useTheme();
@@ -25,6 +28,12 @@ export default function BackupScreen() {
   const [file, setFile] = useState<{ uri: string; name: string } | null>(null);
   const [restorePassword, setRestorePassword] = useState('');
   const [restoring, setRestoring] = useState(false);
+  // Our copy of the picked file goes when it is no longer needed: restored, another one chosen, or this page left.
+  const picked = file?.uri;
+  useEffect(() => () => deleteImportedCopy(picked), [picked]);
+
+  // A backup holds every card number and password, so making one asks like showing one does.
+  const { ensure, prompt } = useReveal('Back up your vault', 'Needed to make a backup: it holds your card numbers and passwords.');
 
   const strength = passwordStrength(password);
   const exportError =
@@ -36,10 +45,12 @@ export default function BackupScreen() {
 
   const doExport = async () => {
     if (exportError || !password || confirm !== password) return;
+    if (!(await ensure())) return;
     setExporting(true);
     let uri: string | null = null;
     try {
       uri = await exportBackup(password);
+      if (!hasSession()) return; // locked meanwhile: no share sheet over the lock screen
       const target = uri;
       await withAutoLockSuspended(() =>
         shareFile(target, { mimeType: 'application/octet-stream', UTI: 'public.data', title: 'Save your Adukku backup' }),
@@ -60,14 +71,15 @@ export default function BackupScreen() {
       DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false }),
     );
     if (result.canceled || !result.assets?.[0]) return;
-    const picked = { uri: result.assets[0].uri, name: result.assets[0].name };
+    const chosen = { uri: result.assets[0].uri, name: result.assets[0].name };
     try {
-      await checkBackupFile(picked.uri, picked.name);
+      await checkBackupFile(chosen.uri, chosen.name);
     } catch (e) {
+      deleteImportedCopy(chosen.uri);
       Alert.alert('Can’t restore this file', e instanceof Error ? e.message : String(e));
       return;
     }
-    setFile(picked);
+    setFile(chosen);
   };
 
   const doRestore = async () => {
@@ -166,6 +178,7 @@ export default function BackupScreen() {
           </Card>
         </Scroll>
       </KeyboardRoom>
+      {prompt}
     </Screen>
   );
 }

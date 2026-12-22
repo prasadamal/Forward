@@ -5,6 +5,7 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
+import { hasSession } from '../store/session';
 import { useFolderTree, useItem } from '../store/selectors';
 import { useImageUri } from '../store/thumbs';
 import { isWalletType, Item, ItemSecret } from '../types';
@@ -41,10 +42,11 @@ function openUrl(url: string) {
   Linking.openURL(url).catch(() => Alert.alert('Can’t open link', 'No app on this phone can open it.'));
 }
 
+/** The picture. Hidden items only get here after "Hidden — tap to show". */
 function Hero({ item, onPress }: { item: Item; onPress?: () => void }) {
   const { c } = useTheme();
   const kind = item.type === 'image' ? 'original' : 'thumb';
-  const uri = useImageUri(item.id, kind, (item.type === 'image' ? item.hasBlob : item.hasThumb) && !item.sensitive);
+  const uri = useImageUri(item.id, kind, item.type === 'image' ? item.hasBlob : item.hasThumb);
   if (!uri) return null;
   const media = item.meta.media;
   const ratio = media?.width && media?.height ? media.width / media.height : 16 / 9;
@@ -101,8 +103,10 @@ export default function ItemScreen() {
   const setWatched = useVault(s => s.setWatched);
   const [watchPick, setWatchPick] = React.useState(false);
   const { ensure, prompt } = useReveal('Show secret details');
-  const [secret, setSecret] = useState<ItemSecret | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  // What is shown of a hidden item. It belongs to one item: a tapped reminder can open another one on this same page.
+  const [shown, setShown] = useState<{ item: Item; secret: ItemSecret | null } | null>(null);
+  const revealed = shown?.item.id === itemId;
+  const secret = shown?.item.id === itemId ? shown.secret : null;
   const [picking, setPicking] = useState(false);
   const [reminding, setReminding] = useState(false);
   const [moreActions, setMoreActions] = useState<{ label: string; destructive?: boolean; run: () => void }[] | null>(null);
@@ -111,8 +115,19 @@ export default function ItemScreen() {
   const enrich = useVault(s => s.enrich);
   const [showHistory, setShowHistory] = useState(false);
 
-  // Forget decrypted secrets when leaving or when the item changes.
-  useEffect(() => () => setSecret(null), [itemId]);
+  // After an edit (every change makes a new item object), show the new values, not the ones read before it.
+  useEffect(() => {
+    if (!item || shown?.item.id !== item.id || shown.item === item) return;
+    let alive = true;
+    getSecret(item.id)
+      .then(s => {
+        if (alive) setShown({ item, secret: s });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [shown, item, getSecret]);
 
   // An imported link (or one saved offline) gets its title and picture when it's opened.
   const needsPreview =
@@ -139,12 +154,15 @@ export default function ItemScreen() {
 
   const reveal = async () => {
     if (revealed) {
-      setRevealed(false);
+      setShown(null);
       return;
     }
     if (!(await ensure())) return;
-    setSecret(await getSecret(item.id));
-    setRevealed(true);
+    try {
+      setShown({ item, secret: await getSecret(item.id) });
+    } catch {
+      if (hasSession()) toast('Couldn’t open this item. Try again', 'alert-circle');
+    }
   };
 
   const copy = async (value: string, label: string, isSecret = true) => {

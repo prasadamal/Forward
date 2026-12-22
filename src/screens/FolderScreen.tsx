@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActionSheetIOS, Alert, FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RouteProp, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
+import { RouteProp, useIsFocused, useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { INBOX, PINNED, RootStackParamList, TRASH } from '../navigation/types';
 import { useVault } from '../store/vault';
+import { keepOpen } from '../store/session';
 import { sortItems, useFolderCounts, useFolderTree } from '../store/selectors';
 import { childrenOf, getDescendantIds, pathLabel } from '../folders/tree';
 import { FolderView, isWalletType, Item, ItemType } from '../types';
@@ -85,24 +86,33 @@ export default function FolderScreen() {
     else if (focused && hadFolder.current && !isVirtual && nav.canGoBack()) nav.goBack();
   }, [folder, focused, isVirtual, nav]);
 
+  // The phone's Back button (or a swipe) clears a selection first. Going somewhere else still goes there.
+  usePreventRemove(selecting && (!!folder || isVirtual), ({ data }) => {
+    setSelected([]);
+    if (data.action.type !== 'GO_BACK' && data.action.type !== 'POP') nav.dispatch(data.action);
+  });
+
+  const descendants = useMemo(() => new Set(getDescendantIds(tree, folderId)), [tree, folderId]);
+
   const items = useMemo(() => {
     let list: Item[];
     if (folderId === TRASH) list = allItems.filter(i => i.trashedAt);
     else if (folderId === PINNED) list = allItems.filter(i => !i.trashedAt && i.pinned);
     else if (folderId === INBOX) list = allItems.filter(i => !i.trashedAt && !i.folderIds.length && !isWalletType(i.type));
     else {
-      const ids = new Set([folderId, ...(includeSub ? getDescendantIds(tree, folderId) : [])]);
-      list = allItems.filter(i => !i.trashedAt && i.folderIds.some(f => ids.has(f)));
+      list = allItems.filter(i => !i.trashedAt && i.folderIds.some(f => f === folderId || (includeSub && descendants.has(f))));
     }
     return folderId === TRASH ? [...list].sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0)) : sortItems(list);
-  }, [allItems, folderId, includeSub, tree]);
+  }, [allItems, folderId, includeSub, descendants]);
 
   const typeCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const i of items) m.set(i.type, (m.get(i.type) ?? 0) + 1);
     return m;
   }, [items]);
-  const shown = typeFilter === 'all' ? items : items.filter(i => i.type === typeFilter);
+  // Its last item may have been moved or deleted: then there is no such filter any more.
+  const filter = typeCounts.has(typeFilter) ? typeFilter : 'all';
+  const shown = filter === 'all' ? items : items.filter(i => i.type === filter);
 
   if (!folder && !isVirtual) {
     return (
@@ -124,7 +134,7 @@ export default function FolderScreen() {
 
   const relativeLabel = (item: Item) => {
     if (!folder) return item.folderIds.length ? pathLabel(tree, item.folderIds[0]) : 'Inbox';
-    const inside = item.folderIds.find(id => id !== folder.id && getDescendantIds(tree, folder.id).includes(id));
+    const inside = item.folderIds.find(id => descendants.has(id));
     return inside ? pathLabel(tree, inside).split(' › ').slice(-1)[0] : undefined;
   };
 
@@ -210,9 +220,15 @@ export default function FolderScreen() {
 
   const moveSelected = async (targets: string[]) => {
     setPicker(null);
-    for (const id of selected) await setItemFolders(id, targets);
-    toast(`Moved ${selected.length} ${selected.length === 1 ? 'item' : 'items'}`);
-    setSelected([]);
+    try {
+      await keepOpen(async () => {
+        for (const id of selected) await setItemFolders(id, targets);
+      });
+      toast(`Moved ${selected.length} ${selected.length === 1 ? 'item' : 'items'}`);
+      setSelected([]);
+    } catch (e) {
+      Alert.alert('Couldn’t move everything', e instanceof Error ? e.message : String(e));
+    }
   };
 
   const headerRight = selecting ? (
@@ -295,7 +311,8 @@ export default function FolderScreen() {
               </ScrollView>
             ) : null}
 
-            {items.length ? (
+            {/* Also when "This folder only" leaves nothing to show, so it can be switched back. */}
+            {items.length || (folder && subfolders.length && !includeSub) ? (
               <View style={styles.toolbar}>
               <FlatList
                 horizontal
@@ -307,9 +324,12 @@ export default function FolderScreen() {
                 renderItem={({ item: f }) => (
                   <Chip
                     label={f.label}
-                    selected={typeFilter === f.key}
+                    selected={filter === f.key}
                     count={f.key === 'all' ? undefined : typeCounts.get(f.key)}
-                    onPress={() => setTypeFilter(f.key)}
+                    onPress={() => {
+                      setTypeFilter(f.key);
+                      setSelected([]); // "Delete" must never reach items the filter hides
+                    }}
                   />
                 )}
                 ListFooterComponent={
@@ -317,7 +337,10 @@ export default function FolderScreen() {
                     <Chip
                       label={includeSub ? 'Including subfolders' : 'This folder only'}
                       icon={includeSub ? '🗂️' : '📁'}
-                      onPress={() => setIncludeSub(v => !v)}
+                      onPress={() => {
+                        setIncludeSub(v => !v);
+                        setSelected([]);
+                      }}
                     />
                   ) : null
                 }

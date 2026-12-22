@@ -121,6 +121,15 @@ export function keyringPassphrase(passcode: string, pepperHex: string): string {
   return `${bytesToHex(utf8Encode(normalized))}:${pepperHex}`;
 }
 
+/**
+ * The vault key as text, or null for a key that was already wiped (all zeros). Storing a wiped key would
+ * lock the vault for good: nothing could open it again.
+ */
+function usableKeyHex(key: Uint8Array): string | null {
+  const hex = bytesToHex(key);
+  return /^0*$/.test(hex) ? null : hex;
+}
+
 export class Keyring {
   constructor(private readonly deps: KeyringDeps) {}
 
@@ -195,7 +204,9 @@ export class Keyring {
     try {
       const keyHex = await this.deps.kv.get(KEYS.bioKey, { requireAuth: true, prompt });
       if (!keyHex) {
-        // The OS dropped the key (e.g. fingerprints or Face ID were changed).
+        // The OS dropped the key (e.g. fingerprints or Face ID were changed). Clear what is left of it,
+        // so turning quick unlock back on starts clean.
+        await this.deps.kv.remove(KEYS.bioKey, { requireAuth: true }).catch(() => undefined);
         await this.saveState({ ...state, biometrics: false });
         return { ok: false, reason: 'invalidated' };
       }
@@ -205,16 +216,21 @@ export class Keyring {
       return { ok: true, key: hexToBytes(keyHex) };
     } catch (e) {
       if (e instanceof AuthCancelledError) return { ok: false, reason: 'cancelled' };
-      return { ok: false, reason: 'invalidated' };
+      // Too many tries, the app not in front yet, the sensor busy: it works again later, so it stays on.
+      return { ok: false, reason: 'unavailable' };
     }
   }
 
   /** Stores a copy of the vault key behind biometrics. Requires an unlocked vault. */
   async enableBiometrics(key: Uint8Array, prompt: string): Promise<boolean> {
+    const keyHex = usableKeyHex(key);
+    if (!keyHex) return false;
     const state = await this.getState();
     if (!state) return false;
     try {
-      await this.deps.kv.set(KEYS.bioKey, bytesToHex(key), { requireAuth: true, prompt });
+      // On iOS a copy left from an earlier enrolment would get in the way of the new one.
+      await this.deps.kv.remove(KEYS.bioKey, { requireAuth: true }).catch(() => undefined);
+      await this.deps.kv.set(KEYS.bioKey, keyHex, { requireAuth: true, prompt });
       await this.saveState({ ...state, biometrics: true });
       return true;
     } catch {
@@ -232,9 +248,12 @@ export class Keyring {
   async changePasscode(key: Uint8Array, passcode: string, kind: PasscodeKind): Promise<void> {
     const problem = validatePasscode(passcode, kind);
     if (problem) throw new Error(problem);
+    // Before anything is awaited: locking meanwhile wipes the session's key.
+    const keyHex = usableKeyHex(key);
+    if (!keyHex) throw new Error('Vault is locked');
     const [state, pepperHex] = await Promise.all([this.getState(), this.deps.kv.get(KEYS.pepper)]);
     if (!state || !pepperHex) throw new Error('Vault is not set up');
-    await this.deps.file.write(keyringPassphrase(passcode, pepperHex), bytesToHex(key));
+    await this.deps.file.write(keyringPassphrase(passcode, pepperHex), keyHex);
     await this.saveState({ ...state, passcodeKind: kind, failedAttempts: 0, lockedUntil: 0 });
   }
 

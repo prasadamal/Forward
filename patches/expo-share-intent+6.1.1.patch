@@ -1,43 +1,359 @@
 diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
-index 0153c89..61ee832 100644
+index 0153c89..5f487cd 100644
 --- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
 +++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
-@@ -130,6 +130,7 @@ class ExpoShareIntentModule : Module() {
-                         "type" to "text",
-                         "meta" to mapOf(
-                             "title" to intent.getCharSequenceExtra(Intent.EXTRA_TITLE),
-+                            "subject" to intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(),
-                         )
-                     ))
-                 } else if (intent.action == Intent.ACTION_VIEW) {
-@@ -142,14 +143,28 @@ class ExpoShareIntentModule : Module() {
-                 if (intent.action == Intent.ACTION_SEND) {
-                     val uri = intent.parcelable<Uri>(Intent.EXTRA_STREAM);
-                     if (uri != null) {
+@@ -15,6 +15,7 @@ import android.content.Context
+ import android.content.Intent
+ import android.database.Cursor
+ import android.graphics.BitmapFactory
++import android.media.ExifInterface
+ import android.media.MediaMetadataRetriever;
+ import android.net.Uri
+ import android.os.Build
+@@ -27,11 +28,15 @@ import android.provider.MediaStore
+ import android.util.Log
+ import android.webkit.MimeTypeMap
+ import expo.modules.kotlin.exception.Exceptions
++import expo.modules.kotlin.functions.Coroutine
+ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
+ import java.io.File
+ import java.io.FileOutputStream
+ import java.util.Date
++import java.util.UUID
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
+ 
+ 
+ class ExpoShareIntentModule : Module() {
+@@ -44,73 +49,122 @@ class ExpoShareIntentModule : Module() {
+     companion object {
+         private var instance: ExpoShareIntentModule? = null
+ 
++        /** Bigger files aren't copied: Adukku refuses them anyway (MAX_FILE_BYTES in src/ingest/mediaTypes.ts). */
++        private const val MAX_COPY_BYTES = 500L * 1024 * 1024
++
+         private fun notifyShareIntent(value: Any) {
+             notifyState("pending")
+-            instance!!.sendEvent("onChange", mapOf("value" to value))
++            instance?.sendEvent("onChange", mapOf("value" to value))
+         }
+         private fun notifyState(state: String) {
+-            instance!!.sendEvent("onStateChange", mapOf("value" to state))
++            instance?.sendEvent("onStateChange", mapOf("value" to state))
+         }
+         private fun notifyError(message: String) {
+-            instance!!.sendEvent("onError", mapOf("value" to message))
++            instance?.sendEvent("onError", mapOf("value" to message))
+         }
+ 
+-        @SuppressLint("Range")
+-        private fun getFileInfo(uri: Uri): Map<String, String?> {
++        /**
++         * What is known about a shared file, and our own copy of it. The other app decides what it answers here, so a
++         * missing name, size or type is left out instead of closing Adukku, and a file that can't be read comes back
++         * without a path.
++         */
++        private fun getFileInfo(uri: Uri, sharedType: String?): Map<String, String?> {
+             val resolver: ContentResolver? = instance?.currentActivity?.contentResolver
+                     ?: instance?.context?.contentResolver
+-            if (resolver == null) {
+-                notifyError("Cannot get resolver (getFileInfo)")
+-                return mapOf(
+-                    "contentUri" to uri.toString(),
+-                    "filePath" to instance?.getAbsolutePath(uri),
+-                )
+-            }
+-            val queryResult: Cursor = resolver.query(uri, null, null, null, null)!!
+-            queryResult.moveToFirst()
+-            val fileName = queryResult.getString(queryResult.getColumnIndex(OpenableColumns.DISPLAY_NAME))
+-            val fileSize = queryResult.getString(queryResult.getColumnIndex(OpenableColumns.SIZE))
+-            queryResult.close()
+-
+-            val mimeType = resolver.getType(uri)!!
+-
+-            var mediaWidth: String? = null;
+-            var mediaHeight: String? = null;
+-            var mediaDuration: String? = null;
+-            if (mimeType.startsWith("image/")) {
+-                val options = BitmapFactory.Options().apply {
+-                    inJustDecodeBounds = true
++            var fileName: String? = null
++            var fileSize: Long? = null
++            var mimeType: String? = sharedType?.takeUnless { '*' in it }
++            try {
++                mimeType = resolver?.getType(uri) ?: mimeType
++                resolver?.query(uri, null, null, null, null)?.use { cursor ->
++                    if (cursor.moveToFirst()) {
++                        val name = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
++                        val size = cursor.getColumnIndex(OpenableColumns.SIZE)
++                        if (name >= 0) fileName = cursor.getString(name)
++                        if (size >= 0 && !cursor.isNull(size)) fileSize = cursor.getLong(size)
++                    }
+                 }
+-                BitmapFactory.decodeStream(resolver.openInputStream(uri), null, options)
+-                mediaHeight = options.outHeight.toString()
+-                mediaWidth = options.outWidth.toString()
++            } catch (e: Exception) {
++                Log.w("ExpoShareIntent", "a shared file came without details: ${e.javaClass.simpleName}")
+             }
+-            if (mimeType.startsWith("video/")) {
+-                val retriever = MediaMetadataRetriever()
+-                retriever.setDataSource(instance?.getAbsolutePath(uri))
+-                mediaWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt().toString() ?: null
+-                mediaHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toInt().toString() ?: null
+-                // Check orientation and flip size if required
+-                val metaRotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toInt() ?: 0;
+-                if (metaRotation == 90 || metaRotation == 270) {
+-                    mediaWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toInt().toString() ?: null
+-                    mediaHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt().toString() ?: null
++
++            val copy = if (resolver == null) null else copyIntoCache(resolver, uri, fileName, mimeType, fileSize)
++            var width: Int? = null
++            var height: Int? = null
++            var duration: Int? = null
++            if (copy != null) {
++                try {
++                    if (mimeType?.startsWith("image/") == true) {
++                        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
++                        BitmapFactory.decodeFile(copy.path, options)
++                        if (options.outWidth > 0 && options.outHeight > 0) {
++                            // A photo held upright is often stored lying down, with a note to turn it.
++                            val turned = isTurned(copy)
++                            width = if (turned) options.outHeight else options.outWidth
++                            height = if (turned) options.outWidth else options.outHeight
++                        }
++                    } else if (mimeType?.startsWith("video/") == true) {
++                        val retriever = MediaMetadataRetriever()
++                        try {
++                            retriever.setDataSource(copy.path)
++                            val number = { key: Int -> retriever.extractMetadata(key)?.toIntOrNull() }
++                            val rotation = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
++                            val turned = rotation == 90 || rotation == 270
++                            val across = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
++                            val down = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
++                            width = if (turned) down else across
++                            height = if (turned) across else down
++                            duration = number(MediaMetadataRetriever.METADATA_KEY_DURATION)
++                        } finally {
++                            retriever.release()
++                        }
++                    }
++                } catch (e: Exception) {
++                    Log.w("ExpoShareIntent", "a shared picture or video couldn't be measured: ${e.javaClass.simpleName}")
+                 }
+-                mediaDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toInt().toString() ?: null
+             }
+ 
+             return mapOf(
+                     "contentUri" to uri.toString(),
+-                    "filePath" to instance?.getAbsolutePath(uri),
++                    "filePath" to (copy?.path ?: uri.path.takeIf { uri.scheme == ContentResolver.SCHEME_FILE }),
+                     "fileName" to fileName,
+-                    "fileSize" to fileSize,
++                    "fileSize" to (copy?.length() ?: fileSize)?.toString(),
+                     "mimeType" to mimeType,
+-                    "width" to mediaWidth,
+-                    "height" to mediaHeight,
+-                    "duration" to mediaDuration
++                    "width" to width?.toString(),
++                    "height" to height?.toString(),
++                    "duration" to duration?.toString()
+             )
+         }
+ 
++        /**
++         * Copies a shared file into our cache under a name of our own: two files called "image.jpg" don't overwrite each
++         * other, and a name like "../x" can't point at anything else of Adukku's. Null when it can't be read.
++         */
++        private fun copyIntoCache(resolver: ContentResolver, uri: Uri, fileName: String?, mimeType: String?, size: Long?): File? {
++            if (uri.scheme != ContentResolver.SCHEME_CONTENT || (size ?: 0) > MAX_COPY_BYTES) return null
++            val folder = File(instance?.context?.cacheDir ?: return null, "shared").apply { mkdirs() }
++            val extension = fileName?.substringAfterLast('.', "")?.takeIf { it.matches(Regex("[A-Za-z0-9]{1,8}")) }
++                    ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
++                    ?: "bin"
++            val target = File(folder, "${UUID.randomUUID()}.$extension")
++            return try {
++                resolver.openInputStream(uri)?.use { input ->
++                    FileOutputStream(target).use { output -> input.copyTo(output) }
++                    target
++                }
++            } catch (e: Exception) {
++                Log.w("ExpoShareIntent", "a shared file couldn't be copied: ${e.javaClass.simpleName}")
++                target.delete()
++                null
++            }
++        }
++
++        private fun isTurned(photo: File): Boolean = try {
++            ExifInterface(photo.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0) in 5..8
++        } catch (e: Exception) {
++            false
++        }
++
+         fun handleShareIntent(intent: Intent) {
+             val activity = instance?.currentActivity
+             if (activity != null && !activity.isTaskRoot) {
+@@ -122,40 +176,38 @@ class ExpoShareIntentModule : Module() {
+                 return
+             }
+             if (intent.type == null) return
+-            if (intent.type!!.startsWith("text/plain")) {
+-                // text / urls
+-                if (intent.action == Intent.ACTION_SEND) {
+-                    notifyShareIntent(mapOf(
+-                        "text" to intent.getStringExtra(Intent.EXTRA_TEXT),
+-                        "type" to "text",
+-                        "meta" to mapOf(
+-                            "title" to intent.getCharSequenceExtra(Intent.EXTRA_TITLE),
+-                        )
+-                    ))
+-                } else if (intent.action == Intent.ACTION_VIEW) {
+-                    notifyShareIntent(mapOf( "text" to intent.dataString, "type" to "text"))
+-                } else {
+-                    notifyError("Invalid action for text sharing: " + intent.action)
++            // What came with it decides, not its type: a shared .txt file is text/plain too, and some apps send plain
++            // text as text/html.
++            val uris: List<Uri> = when (intent.action) {
++                Intent.ACTION_SEND -> listOfNotNull(intent.parcelable<Uri>(Intent.EXTRA_STREAM))
++                Intent.ACTION_SEND_MULTIPLE -> intent.parcelableArrayList<Uri>(Intent.EXTRA_STREAM)?.filterNotNull() ?: emptyList()
++                Intent.ACTION_VIEW -> {
++                    if (intent.type!!.startsWith("text/plain")) notifyShareIntent(mapOf( "text" to intent.dataString, "type" to "text"))
++                    return
+                 }
++                else -> return
++            }
++            // Text with bold or colours in it is a CharSequence, not a String.
++            val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
++            val subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()
++            if (uris.isNotEmpty()) {
++                notifyShareIntent(mapOf(
++                    "files" to uris.map { getFileInfo(it, intent.type) },
++                    "type" to "file",
++                    "text" to text,
++                    "meta" to mapOf("subject" to subject)
++                ))
++            } else if (!text.isNullOrBlank()) {
++                notifyShareIntent(mapOf(
++                    "text" to text,
++                    "type" to "text",
++                    "meta" to mapOf(
++                        "title" to intent.getCharSequenceExtra(Intent.EXTRA_TITLE)?.toString(),
++                        "subject" to subject,
++                    )
++                ))
+             } else {
+-                // files / medias
+-                if (intent.action == Intent.ACTION_SEND) {
+-                    val uri = intent.parcelable<Uri>(Intent.EXTRA_STREAM);
+-                    if (uri != null) {
 -                        notifyShareIntent(mapOf( "files" to arrayOf(getFileInfo(uri), "type" to "file")))
-+                        notifyShareIntent(mapOf(
-+                            "files" to arrayOf(getFileInfo(uri)),
-+                            "type" to "file",
-+                            "text" to intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
-+                            "meta" to mapOf(
-+                                "subject" to intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(),
-+                            )
-+                        ))
-                     } else {
-                         notifyError("empty uri for file sharing: " + intent.action)
-                     }
-                 } else if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
-                     val uris = intent.parcelableArrayList<Uri>(Intent.EXTRA_STREAM)
-                     if (uris != null) {
+-                    } else {
+-                        notifyError("empty uri for file sharing: " + intent.action)
+-                    }
+-                } else if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+-                    val uris = intent.parcelableArrayList<Uri>(Intent.EXTRA_STREAM)
+-                    if (uris != null) {
 -                        notifyShareIntent(mapOf( "files" to uris.map { getFileInfo(it) }, "type" to "file"))
-+                        notifyShareIntent(mapOf(
-+                            "files" to uris.map { getFileInfo(it) },
-+                            "type" to "file",
-+                            "text" to intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
-+                            "meta" to mapOf(
-+                                "subject" to intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(),
-+                            )
-+                        ))
-                     } else {
-                         notifyError("empty uris array for file sharing: " + intent.action)
-                     }
+-                    } else {
+-                        notifyError("empty uris array for file sharing: " + intent.action)
+-                    }
+-                } else {
+-                    notifyError("Invalid action for file sharing: " + intent.action)
+-                }
++                notifyError("nothing to read in it: " + intent.action)
+             }
+         }
+ 
+@@ -179,17 +231,16 @@ class ExpoShareIntentModule : Module() {
+ 
+         Events("onChange", "onStateChange", "onError")
+ 
+-        AsyncFunction("getShareIntent") { _: String ->
+-            // get the Intent from onCreate activity (app not running in background)
+-            ExpoShareIntentSingleton.isPending = false
+-            if (ExpoShareIntentSingleton.intent?.type != null) {
+-                handleShareIntent(ExpoShareIntentSingleton.intent!!);
+-                ExpoShareIntentSingleton.intent = null
++        AsyncFunction("getShareIntent") Coroutine { _: String ->
++            // Every share that is waiting, oldest first. Copying a long video takes a while, so neither on the screen's
++            // thread nor on the one all modules share.
++            withContext(Dispatchers.IO) {
++                while (true) handleShareIntent(ExpoShareIntentSingleton.take() ?: break)
+             }
+         }
+ 
+         Function("clearShareIntent") { _: String ->
+-            ExpoShareIntentSingleton.intent = null
++            ExpoShareIntentSingleton.clear()
+         }
+ 
+         Function("hasShareIntent") { _: String ->
+@@ -197,7 +248,8 @@ class ExpoShareIntentModule : Module() {
+         }
+ 
+         OnNewIntent {
+-            handleShareIntent(it)
++            // The lifecycle listener has just put it with the waiting ones: tell JavaScript to come and get it.
++            if (it.type != null) notifyState("pending")
+         }
+ 
+         OnCreate {
+diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
+index db573ec..6f6bda2 100644
+--- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
++++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
+@@ -13,10 +13,17 @@ import expo.modules.core.interfaces.ReactActivityLifecycleListener
+ class ExpoShareIntentReactActivityLifecycleListener(activityContext: Context) : ReactActivityLifecycleListener {
+ 
+     override fun onCreate(activity: Activity?, savedInstanceState: Bundle?) {
+-        // only store when the new intent is not empty
+-        if (activity?.intent?.type != null) {
+-            ExpoShareIntentSingleton.intent = activity?.intent
+-            ExpoShareIntentSingleton.isPending = true
+-        }
++        // Android hands an old share over again when the app is reopened from the recent apps, or after it was closed to
++        // free memory. That one has been saved already.
++        val intent = activity?.intent ?: return
++        val old = savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
++        if (!old) ExpoShareIntentSingleton.hold(intent)
++    }
++
++    // Also when Android had closed the app in the background and starts it again for this share: JavaScript isn't running
++    // yet, so the module never hears of it. It waits here until JavaScript asks.
++    override fun onNewIntent(intent: Intent?): Boolean {
++        if (intent != null) ExpoShareIntentSingleton.hold(intent)
++        return false
+     }
+ }
+\ No newline at end of file
+diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
+index 7f93abe..a237464 100644
+--- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
++++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
+@@ -9,7 +9,22 @@ object ExpoShareIntentSingleton : SingletonModule {
+     return "ExpoShareIntent"
+   }
+ 
+-  // members to store the initial launch intent
+-  var intent: Intent? = null
+-  var isPending: Boolean = false
++  /** Shares JavaScript hasn't asked for yet, oldest first. */
++  private val waiting = ArrayDeque<Intent>()
++
++  val isPending: Boolean
++    @Synchronized get() = waiting.isNotEmpty()
++
++  @Synchronized
++  fun hold(intent: Intent) {
++    if (intent.type != null) waiting.addLast(intent)
++  }
++
++  @Synchronized
++  fun take(): Intent? = waiting.removeFirstOrNull()
++
++  @Synchronized
++  fun clear() {
++    waiting.clear()
++  }
+ }
