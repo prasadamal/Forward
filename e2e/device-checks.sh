@@ -115,8 +115,13 @@ share "Shared while locked, device test"
 if shows "Shared while locked: asks to unlock first" "waiting . unlock to save"; then
   flow "Unlocking saves it" 13-shared-locked.yaml
 fi
-adb shell am start -W -a android.intent.action.VIEW -d "forward://search?q=kumbalangi" $PKG > /dev/null 2>&1; sleep 4
-shows "A search link opens the search" "Homestay in Kumbalangi"
+# A search link (the shortcut on the app's icon, Siri), twice: the same link must work every time.
+link() { adb shell am start -W -a android.intent.action.VIEW -d "forward://search?q=kumbalangi" $PKG > /dev/null 2>&1; sleep 4; }
+link
+if flow "A search link opens the search, after unlocking" 16-search-link.yaml && flow "Back from the search" 17-search-link-again.yaml; then
+  link
+  flow "The same link opens the search again" 16-search-link.yaml
+fi
 
 # The largest text size Android offers.
 adb shell settings put system font_scale 2.0; adb shell am force-stop $PKG; start > /dev/null; sleep 8

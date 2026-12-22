@@ -356,13 +356,17 @@ export const useVault = create<VaultStore>((set, get) => {
     setOnboarding: on => set({ onboarding: on }),
 
     boot: async () => {
-      // Nothing is open yet, so anything in these folders was left by a session that never locked.
-      clearLeftoverTempFiles();
       try {
+        // Android can close the screen and keep the app in memory (tapping Done after sharing something in does
+        // that), so the vault can still be open when the screen comes back. Lock it properly first.
+        if (get().status === 'unlocked') await get().lock();
+        // Nothing is open now, so anything in these folders was left by a session that never locked.
+        clearLeftoverTempFiles();
         const status = await keyring.status();
         const keyringState = await keyring.getState();
         set({
           status: status === 'none' ? 'setup' : status === 'orphaned' ? 'orphaned' : 'locked',
+          onboarding: false,
           keyringState,
         });
       } catch (e) {

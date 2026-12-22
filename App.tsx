@@ -16,7 +16,7 @@ import { useOccasionReminders } from './src/occasions/useOccasionReminders';
 import AppNavigator from './src/navigation/AppNavigator';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import LockScreen from './src/screens/LockScreen';
-import { BootScreen, FailedScreen, OrphanedScreen } from './src/screens/GateScreens';
+import { BootScreen, CoverScreen, FailedScreen, OrphanedScreen } from './src/screens/GateScreens';
 import { ToastHost } from './src/ui/Toast';
 import { AlertHost } from './src/ui/AlertHost';
 import { isWeb, setupPlatform } from './src/platform/setup';
@@ -47,10 +47,13 @@ function Shell() {
   const loadPrefs = usePrefs(s => s.load);
   const [navReady, setNavReady] = React.useState(false);
   const [navTick, setNavTick] = React.useState(0);
+  const [booted, setBooted] = React.useState(false);
+  const [covered, setCovered] = React.useState(false);
 
+  // Nothing from the vault is drawn before boot() is done: it may still be open from before Android closed the screen.
   useEffect(() => {
     void loadPrefs();
-    void boot();
+    void boot().finally(() => setBooted(true));
     void enableAppSwitcherPrivacy();
   }, [boot, loadPrefs]);
 
@@ -64,11 +67,18 @@ function Shell() {
   useAutoLock({
     enabled: status === 'unlocked',
     seconds: settings.autoLockSeconds,
-    lock: () => void lock(),
-    onForeground: () => void flushClipboard(),
+    lock: () => {
+      setCovered(true);
+      void lock().finally(() => setCovered(false));
+    },
+    onHide: () => setCovered(true),
+    onForeground: locking => {
+      if (!locking) setCovered(false);
+      void flushClipboard();
+    },
   });
 
-  const unlocked = status === 'unlocked' && !onboarding;
+  const unlocked = booted && status === 'unlocked' && !onboarding;
   useShowPendingShares(unlocked && navReady, navTick);
   useReminders(unlocked && navReady, navTick);
   useAssistantLinks(unlocked && navReady);
@@ -79,7 +89,7 @@ function Shell() {
   }, [unlocked]);
 
   let content: React.ReactNode;
-  if (status === 'booting') content = <BootScreen />;
+  if (!booted || status === 'booting') content = <BootScreen />;
   else if (status === 'setup' || onboarding) content = <OnboardingScreen />;
   else if (status === 'locked') content = <LockScreen />;
   else if (status === 'orphaned') content = <OrphanedScreen />;
@@ -101,6 +111,7 @@ function Shell() {
   return (
     <>
       {content}
+      {covered ? <CoverScreen /> : null}
       <ToastHost />
       {isWeb ? <AlertHost /> : null}
     </>
