@@ -27,20 +27,36 @@ texts() {  # what is on screen now
   adb shell uiautomator dump /sdcard/now.xml > /dev/null 2>&1
   adb shell cat /sdcard/now.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="(.*)"$/\1/' | head -60 | paste -sd'|' -
 }
-crashlog() {  # name: a crash or JavaScript error since the last look
+crashlog() {  # name: a crash (Java, native or JavaScript) or a freeze since the last look
   adb logcat -d > "$OUT/logcat-$1.txt" 2>/dev/null
-  grep -A12 -E "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)" "$OUT/logcat-$1.txt" | head -30 | sed 's/^/    | /' >> "$SUM"
+  grep -A12 -E "FATAL EXCEPTION|Fatal signal|ANR in $PKG|ReactNativeJS.*(Error|Exception)" "$OUT/logcat-$1.txt" | head -30 | cut -c1-240 | sed 's/^/    | /' | tee -a "$SUM"
   adb logcat -c
 }
-flow() {  # what it shows, file
-  local name="${2%.yaml}"
-  if maestro test --format junit --output "$OUT/$name.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/$2" > "$OUT/$name.log" 2>&1; then
-    say "- $1: PASS"; return 0
+attempt() {  # file
+  local name="${1%.yaml}"
+  maestro test --format junit --output "$OUT/$name.xml" --test-output-dir "$OUT/screens" "$E2E/maestro/$1" > "$OUT/$name.log" 2>&1
+}
+why() {  # file: what went wrong, in the test tool's own words
+  local name="${1%.yaml}"
+  { grep -E '\[Failed\]|Assertion|not found|Unable|Exception' "$OUT/$name.log"
+    tr '\n' ' ' < "$OUT/$name.xml" | grep -oE '<failure>[^<]+'
+    grep -hE 'Exception|Unable|ERROR' "$(ls -t "$HOME"/.maestro/tests/*/maestro.log 2>/dev/null | head -1)"
+  } 2>/dev/null | head -10 | cut -c1-300 | sed 's/^/    /' | tee -a "$SUM"
+}
+flow() {  # what it shows, file, "once-more" for the flow that opens the app
+  if attempt "$2"; then say "- $1: PASS"; return 0; fi
+  # The app isn't running and never crashed or froze: the test tool couldn't open it. That says nothing about the
+  # app, so it gets one more try, and the reason is written down.
+  if [ "${3:-}" = once-more ] && [ -z "$(adb shell pidof $PKG 2>/dev/null)" ] &&
+     ! adb logcat -d 2>/dev/null | grep -qE "Process: $PKG|Fatal signal.*adukku|ANR in $PKG"; then
+    say "- Note: the test tool could not open the app; trying once more"
+    why "$2"; sleep 15
+    if attempt "$2"; then say "- $1: PASS"; return 0; fi
   fi
   say "- $1: FAIL"
-  grep -E '\[Failed\]|Assertion|not found' "$OUT/$name.log" | head -4 | cut -c1-240 | sed 's/^/    /' >> "$SUM"
+  why "$2"
   say "    on screen: $(texts)"
-  crashlog "$name"
+  crashlog "${2%.yaml}"
   return 1
 }
 keyboard() {  # what must be above the keyboard, text pattern, short name
@@ -65,7 +81,7 @@ for i in 1 2 3; do
 done
 say "- Opens in (ms, three times):$times"
 
-if ! flow "First run opens the password step" 01-setup.yaml; then exit 0; fi
+if ! flow "First run opens the password step" 01-setup.yaml once-more; then exit 0; fi
 keyboard "the new password's Continue button" '^Continue$' new-password
 flow "Continue works with the keyboard open" 02-confirm.yaml
 keyboard "the Create vault button" '^Create vault$' confirm-password
