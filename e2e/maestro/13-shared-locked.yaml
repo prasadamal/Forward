@@ -1,0 +1,13 @@
+appId: app.ariyoo.adukku
+name: Something shared while locked is saved after unlocking
+---
+- tapOn: "Password"
+- inputText: "monsoon tea 27"
+- tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: ".*Shared while locked.*"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Done"
+    direction: DOWN
+- tapOn: "Done"

@@ -1,0 +1,21 @@
+appId: app.ariyoo.adukku
+name: First run, a password instead of a PIN, with the keyboard open
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Save anything.*"
+    timeout: 90000
+- scrollUntilVisible:
+    element: "Set up my vault"
+    direction: DOWN
+- tapOn: "Set up my vault"
+- extendedWaitUntil:
+    visible: "Create a 6-digit PIN"
+    timeout: 15000
+- tapOn: "Use a password instead"
+- extendedWaitUntil:
+    visible: "Create a password"
+    timeout: 15000
+- tapOn: "Password"
+- inputText: "monsoon tea 27"

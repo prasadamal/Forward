@@ -1,0 +1,17 @@
+appId: app.ariyoo.adukku
+name: Opened again (after unlocking, if Android closed the window), the first page, with nothing offered twice
+---
+- extendedWaitUntil:
+    visible: "Welcome back|What are you looking for\\?"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Welcome back"
+    commands:
+      - assertNotVisible: ".*waiting.*unlock to save.*"
+      - tapOn: "Password"
+      - inputText: "monsoon tea 27"
+      - tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: "What are you looking for\\?"
+    timeout: 60000

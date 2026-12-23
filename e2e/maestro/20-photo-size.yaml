@@ -1,0 +1,11 @@
+appId: app.ariyoo.adukku
+name: A photo taken upright, opened after sharing it in (a camera stores it on its side)
+---
+- scrollUntilVisible:
+    element: "Open"
+    direction: DOWN
+- tapOn: "Open"
+- scrollUntilVisible:
+    element: "300×400.*"
+    direction: DOWN
+    timeout: 30000

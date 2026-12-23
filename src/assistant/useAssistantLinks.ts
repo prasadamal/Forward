@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
-import { useLinkingURL } from 'expo-linking';
+import { addEventListener, getLinkingURL } from 'expo-linking';
 import { navigationRef } from '../navigation/navigationRef';
 import { useVault } from '../store/vault';
 import { buildTree } from '../folders/tree';
@@ -15,17 +15,17 @@ import { AssistantLink, findFolderByName, parseAssistantLink } from './links';
  * any app or web page can open a link.
  */
 export function useAssistantLinks(ready: boolean): void {
-  const url = useLinkingURL();
-  const handled = useRef<string | null>(null);
-  const [pending, setPending] = useState<AssistantLink | null>(null);
+  const [pending, setPending] = useState<AssistantLink | null>(() => parseAssistantLink(getLinkingURL()));
 
+  // Every link counts, also the same one again: the phone's "Search" shortcut always opens the same link.
+  // (useLinkingURL only tells when the text of the link changes.)
   useEffect(() => {
-    if (!url || url === handled.current) return;
-    const link = parseAssistantLink(url);
-    if (!link) return;
-    handled.current = url;
-    setPending(link);
-  }, [url]);
+    const sub = addEventListener('url', ({ url }) => {
+      const link = parseAssistantLink(url);
+      if (link) setPending(link);
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (!ready || !pending || !navigationRef.isReady()) return;

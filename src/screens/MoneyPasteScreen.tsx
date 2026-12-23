@@ -1,18 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
+import { keepOpen } from '../store/session';
 import { dayNoon, formatDay, formatMoney } from '../bills/plan';
 import { categoryOf, methodLabel } from '../money/categories';
 import { isCashWithdrawal, MessageGuess, readMessages } from '../money/messages';
 import { useApplyStatement } from '../money/useApplyStatement';
 import { NewMoneyInput } from '../db/repository';
 import { space, useTheme } from '../theme';
-import { Button, Header, Screen, TextField, Txt } from '../ui/primitives';
+import { Button, Header, KeyboardRoom, Screen, TextField, Txt } from '../ui/primitives';
 import { toast } from '../ui/Toast';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -69,25 +70,27 @@ export default function MoneyPasteScreen() {
     try {
       const entries: NewMoneyInput[] = [];
       const notes: string[] = [];
-      for (const { g } of chosen) {
-        if (g.kind === 'statement') {
-          notes.push(await applyStatement(g));
-          continue;
+      await keepOpen(async () => {
+        for (const { g } of chosen) {
+          if (g.kind === 'statement') {
+            notes.push(await applyStatement(g));
+            continue;
+          }
+          const card = g.method === 'card' ? cardFor(g.last4) : undefined;
+          entries.push({
+            kind: g.kind,
+            amount: g.amount,
+            currency: g.currency,
+            category: g.category,
+            method: g.method,
+            cardItemId: card?.id,
+            note: `${g.party ?? categoryOf(g.category).label}\n${g.text}`,
+            at: g.day ? (dayNoon(g.day) === dayNoon(now) ? now : g.day) : now,
+            source: 'message',
+          });
         }
-        const card = g.method === 'card' ? cardFor(g.last4) : undefined;
-        entries.push({
-          kind: g.kind,
-          amount: g.amount,
-          currency: g.currency,
-          category: g.category,
-          method: g.method,
-          cardItemId: card?.id,
-          note: `${g.party ?? categoryOf(g.category).label}\n${g.text}`,
-          at: g.day ? (dayNoon(g.day) === dayNoon(now) ? now : g.day) : now,
-          source: 'message',
-        });
-      }
-      if (entries.length) await addMoney(entries);
+        if (entries.length) await addMoney(entries);
+      });
       const spent = entries.filter(e => e.kind === 'expense').length;
       const came = entries.length - spent;
       const parts = [spent ? `${spent} spent` : '', came ? `${came} came in` : '', ...notes].filter(Boolean);
@@ -108,7 +111,7 @@ export default function MoneyPasteScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header
           onBack={() => nav.goBack()}
           backLabel="Cancel"
@@ -180,7 +183,7 @@ export default function MoneyPasteScreen() {
             </Txt>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Screen>
   );
 }

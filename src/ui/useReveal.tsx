@@ -12,7 +12,7 @@ import { Sheet } from './Sheet';
  * fingerprint / device passcode; on phones without a screen lock it asks for
  * the Adukku passcode instead. A successful check is remembered for a minute.
  */
-export function useReveal(reason: string) {
+export function useReveal(reason: string, why = 'Needed to show card numbers and passwords.') {
   const revealNeedsAuth = useVault(s => s.settings.revealNeedsAuth);
   const revealUntil = useVault(s => s.revealUntil);
   const markRevealed = useVault(s => s.markRevealed);
@@ -36,6 +36,7 @@ export function useReveal(reason: string) {
   const prompt = (
     <PasscodePromptSheet
       visible={promptOpen}
+      why={why}
       onDone={ok => {
         setPromptOpen(false);
         if (ok) markRevealed();
@@ -47,29 +48,35 @@ export function useReveal(reason: string) {
   return { ensure, prompt };
 }
 
-function PasscodePromptSheet({ visible, onDone }: { visible: boolean; onDone: (ok: boolean) => void }) {
+function PasscodePromptSheet({ visible, why, onDone }: { visible: boolean; why: string; onDone: (ok: boolean) => void }) {
   const { c } = useTheme();
   const kind = useVault(s => s.keyringState?.passcodeKind ?? 'pin');
   const verifyPasscode = useVault(s => s.verifyPasscode);
+  const passcodeProblem = useVault(s => s.passcodeProblem);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (v: string) => {
     setBusy(true);
-    const ok = await verifyPasscode(v);
+    const ok = await verifyPasscode(v).catch(() => false);
     setBusy(false);
     setValue('');
     if (ok) {
       setError(null);
       onDone(true);
     } else {
-      setError('Wrong passcode');
+      setError(passcodeProblem());
     }
+  };
+  const close = () => {
+    setValue('');
+    setError(null);
+    onDone(false);
   };
 
   return (
-    <Sheet visible={visible} onClose={() => onDone(false)} title="Enter your Adukku passcode" subtitle="Needed to show card numbers and passwords.">
+    <Sheet visible={visible} onClose={close} title="Enter your Adukku passcode" subtitle={why}>
       <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
         {kind === 'pin' ? (
           <>

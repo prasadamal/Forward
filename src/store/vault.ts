@@ -15,7 +15,17 @@ import {
   VaultSettings,
 } from '../types';
 import { BiometricUnlockResult, KeyringState, PasscodeKind, UnlockResult } from '../security/keyring';
-import { closeSession, eraseEverything, getSession, hasSession, keyring, openSession, savePendingChanges } from './session';
+import {
+  closeSession,
+  eraseEverything,
+  getSession,
+  hasSession,
+  keepOpen,
+  keyring,
+  openSession,
+  savePendingChanges,
+  stillSaving,
+} from './session';
 import { Alert } from 'react-native';
 import {
   BillPatch,
@@ -35,12 +45,13 @@ import { paidThisCycle, settles } from '../money/plan';
 import { serviceByKey } from '../bills/services';
 import { watchServiceOf } from '../bills/watch';
 import { ensureReminderPermission } from '../reminders/notifications';
-import { MergeResult } from '../db/backup';
+import { MergeResult, WrongBackupPasswordError } from '../db/backup';
 import { deleteExportedBackup, readBackupFile, writeBackupFile } from '../db/backupFile';
 import { importLegacyData } from '../db/legacyImport';
 import { enrichLink, IngestDeps, IngestOutcome, ingestShare } from '../ingest/ingest';
 import { fetchLinkPreview } from '../ingest/linkPreview';
 import {
+  clearLeftoverShares,
   clearLeftoverTempFiles,
   deleteImportedCopy,
   downloadThumbnail,
@@ -53,7 +64,9 @@ import {
 import { autoFileItem, classifyInputFor, pruneEmptyAutoFolders } from '../organizer/fileItem';
 import { buildTree, uniqueChildName } from '../folders/tree';
 import { folderColor } from '../constants/palette';
+import { withAutoLockSuspended } from '../security/autoLock';
 import { clearPendingSecret } from '../security/clipboard';
+import { shareDone } from '../share/shareDone';
 import { clearThumbCache } from './thumbs';
 import { normalizePhrase } from '../organizer/text';
 import { scanFiles } from '../import/detect';
@@ -69,6 +82,11 @@ const REVEAL_GRACE_MS = 60 * 1000;
 /** Imported links waiting for their title and picture. Cleared on lock. */
 const enrichQueue: string[] = [];
 let enrichRunning = false;
+/** Until the first boot(): nothing can have been shared into this run of the app before it. */
+let justStarted = true;
+
+/** What the store holds of the vault, while it is closed. */
+const NOTHING = { folders: [], items: [], bills: [], money: [], occasions: [], revealUntil: 0 };
 
 interface VaultStore {
   status: VaultStatus;
@@ -100,6 +118,8 @@ interface VaultStore {
   setBiometrics: (enabled: boolean) => Promise<boolean>;
   changePasscode: (passcode: string, kind: PasscodeKind) => Promise<void>;
   verifyPasscode: (passcode: string) => Promise<boolean>;
+  /** Why verifyPasscode said no, for the screen: wrong, or too many tries for now. */
+  passcodeProblem: () => string;
   markRevealed: () => void;
   dismissNotice: () => void;
 
@@ -162,7 +182,27 @@ interface VaultStore {
   enrichMany: (ids: string[]) => void;
 
   exportBackup: (password: string) => Promise<string>;
+  /** Deletes the picked copy afterwards, except when only the password was wrong. */
   importBackup: (uri: string, password: string) => Promise<MergeResult>;
+}
+
+/** Actions that change the vault (or copy it): a lock that comes meanwhile lets them finish. See keepOpen. */
+const CHANGES = [
+  'createFolder', 'updateFolder', 'moveFolder', 'deleteFolder', 'ensureSmartFolder',
+  'createItem', 'updateItem', 'setItemFolders', 'refileItem', 'setSecret',
+  'trashItems', 'restoreItems', 'deleteItemsForever', 'emptyTrash', 'updateSettings',
+  'createBill', 'updateBill', 'deleteBill', 'payBill', 'undoBillPayment',
+  'addMoney', 'updateMoney', 'deleteMoney', 'addOccasions', 'updateOccasion', 'deleteOccasion',
+  'addToWatchlist', 'setWatch', 'setWatched', 'processShare', 'runImport', 'exportBackup', 'importBackup',
+] as const satisfies readonly (keyof VaultStore)[];
+
+function finishBehindLock(store: VaultStore): VaultStore {
+  const actions = store as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  for (const name of CHANGES) {
+    const change = actions[name];
+    actions[name] = (...args) => keepOpen(() => change(...args));
+  }
+  return store;
 }
 
 function ingestDeps(get: () => VaultStore): IngestDeps {
@@ -272,18 +312,47 @@ function describeError(e: unknown): string {
 }
 
 export const useVault = create<VaultStore>((set, get) => {
+  /** Puts what was just read on the screen, unless the vault was locked while it was being read. */
+  function show(patch: Partial<VaultStore>) {
+    if (hasSession()) set(patch);
+  }
+
+  /** Opens the vault, or closes it again and forgets the key: never half open behind an error. */
+  async function openOrClose(key: Uint8Array) {
+    try {
+      await afterUnlock(key);
+    } catch (e) {
+      key.fill(0);
+      void closeSession(); // the next unlock waits for it
+      throw e;
+    }
+  }
+
+  /** What the lock screen needs to know. An iPhone that is locked doesn't let us read it: then what we have stays. */
+  async function refreshKeyring() {
+    const keyringState = await keyring.getState().catch(() => null);
+    if (keyringState) set({ keyringState });
+  }
+
+  async function unlockWith(key: Uint8Array) {
+    try {
+      await openOrClose(key);
+    } catch (e) {
+      set({ ...NOTHING, status: 'failed', failure: describeError(e) });
+    }
+  }
+
   /** Loads everything after a successful unlock. */
-  async function afterUnlock(key: Uint8Array, opts: { importLegacy?: boolean } = {}) {
+  async function afterUnlock(key: Uint8Array) {
     const session = await openSession(key);
     const { repo } = session;
     let notice: string | null = null;
-    if (opts.importLegacy) {
-      try {
-        const n = await importLegacyData(repo, AsyncStorage, Date.now());
-        if (n > 0) notice = `Moved ${n} ${n === 1 ? 'note' : 'notes'} from the previous version into your encrypted vault.`;
-      } catch {
-        notice = 'Some notes from the previous version could not be imported.';
-      }
+    // Tried on every unlock until all of it is in the vault; nothing to do after that.
+    try {
+      const n = await importLegacyData(repo, AsyncStorage, Date.now());
+      if (n > 0) notice = `Moved ${n} ${n === 1 ? 'note' : 'notes'} from the previous version into your encrypted vault.`;
+    } catch {
+      notice = 'Some notes from the previous version couldn’t be moved yet. Adukku tries again the next time you unlock.';
     }
     await repo.purgeTrash(TRASH_RETENTION_MS).catch(() => undefined);
     const bills = await catchUpAutopay(repo, Date.now()).catch(() => repo.listBills());
@@ -329,6 +398,7 @@ export const useVault = create<VaultStore>((set, get) => {
 
   async function refreshItem(id: string) {
     const item = await getSession().repo.getItem(id);
+    if (!hasSession()) return;
     set(state => ({
       items: item
         ? state.items.some(i => i.id === id)
@@ -338,7 +408,7 @@ export const useVault = create<VaultStore>((set, get) => {
     }));
   }
 
-  return {
+  return finishBehindLock({
     status: 'booting',
     failure: null,
     keyringState: null,
@@ -356,13 +426,20 @@ export const useVault = create<VaultStore>((set, get) => {
     setOnboarding: on => set({ onboarding: on }),
 
     boot: async () => {
-      // Nothing is open yet, so anything in these folders was left by a session that never locked.
-      clearLeftoverTempFiles();
       try {
+        // Android can close the screen and keep the app in memory (tapping Done after sharing something in does
+        // that), so the vault can still be open when the screen comes back. Lock it properly first.
+        if (get().status === 'unlocked') await get().lock();
+        // Nothing is open now, so anything in these folders was left by a session that never locked
+        // (or belongs to a save that is still being finished).
+        if (!stillSaving()) clearLeftoverTempFiles();
+        if (justStarted) clearLeftoverShares();
+        justStarted = false;
         const status = await keyring.status();
         const keyringState = await keyring.getState();
         set({
           status: status === 'none' ? 'setup' : status === 'orphaned' ? 'orphaned' : 'locked',
+          onboarding: false,
           keyringState,
         });
       } catch (e) {
@@ -373,40 +450,26 @@ export const useVault = create<VaultStore>((set, get) => {
     setupVault: async (passcode, kind) => {
       // A vault file without a keyring is unreadable leftovers; start clean.
       await eraseEverything().catch(() => undefined);
-      const key = await keyring.setup(passcode, kind);
-      await afterUnlock(key, { importLegacy: true });
+      await openOrClose(await keyring.setup(passcode, kind));
     },
 
     unlockWithPasscode: async passcode => {
       const result = await keyring.unlockWithPasscode(passcode);
-      if (result.ok) {
-        try {
-          await afterUnlock(result.key);
-        } catch (e) {
-          set({ status: 'failed', failure: describeError(e) });
-        }
-      } else {
-        set({ keyringState: await keyring.getState() });
-      }
+      if (result.ok) await unlockWith(result.key);
+      else await refreshKeyring();
       return result;
     },
 
     unlockWithBiometrics: async () => {
       let result: BiometricUnlockResult;
       try {
-        result = await keyring.unlockWithBiometrics('Unlock Adukku');
+        // The question can lie over the app: that isn't leaving it.
+        result = await withAutoLockSuspended(() => keyring.unlockWithBiometrics('Unlock Adukku'));
       } catch {
         return { ok: false, reason: 'unavailable' };
       }
-      if (result.ok) {
-        try {
-          await afterUnlock(result.key);
-        } catch (e) {
-          set({ status: 'failed', failure: describeError(e) });
-        }
-      } else {
-        set({ keyringState: await keyring.getState() });
-      }
+      if (result.ok) await unlockWith(result.key);
+      else await refreshKeyring();
       return result;
     },
 
@@ -414,58 +477,57 @@ export const useVault = create<VaultStore>((set, get) => {
       if (get().status !== 'unlocked') return;
       // Web: don't let locking throw away changes that couldn't be stored yet.
       if (!(await savePendingChanges()) && !(await confirmLockWithoutSaving())) return;
-      await clearPendingSecret();
+      if (get().status !== 'unlocked') return;
+      // Off the screen first: nothing after this can leave the vault showing.
+      set({ ...NOTHING, status: 'locked' });
       clearThumbCache();
       enrichQueue.length = 0;
-      await closeSession();
-      set({
-        status: 'locked',
-        folders: [],
-        items: [],
-        bills: [],
-        money: [],
-        occasions: [],
-        revealUntil: 0,
-        keyringState: await keyring.getState(),
-      });
+      const closed = closeSession();
+      await clearPendingSecret();
+      // A save that is still running is finished behind the lock screen.
+      if (!stillSaving()) await closed;
+      await refreshKeyring();
     },
 
     eraseVault: async () => {
       clearThumbCache();
-      await eraseEverything();
-      set({
-        status: 'setup',
-        folders: [],
-        items: [],
-        bills: [],
-        money: [],
-        occasions: [],
-        settings: DEFAULT_SETTINGS,
-        keyringState: null,
-        pendingShares: [],
-        revealUntil: 0,
-        notice: null,
-      });
+      enrichQueue.length = 0;
+      try {
+        await eraseEverything();
+      } catch {
+        // The vault is closed now, whatever is left of it. Start again from what is really there.
+        set({ ...NOTHING, status: 'locked' });
+        await get().boot();
+        Alert.alert('Couldn’t erase everything', 'Close Adukku completely, open it again and try once more.');
+        return;
+      }
+      get().pendingShares.forEach(share => shareDone(share.id));
+      set({ ...NOTHING, status: 'setup', settings: DEFAULT_SETTINGS, keyringState: null, pendingShares: [], notice: null });
     },
 
     setBiometrics: async enabled => {
       let ok = true;
-      if (enabled) ok = await keyring.enableBiometrics(getSession().key, 'Turn on quick unlock');
+      if (enabled) ok = await withAutoLockSuspended(() => keyring.enableBiometrics(getSession().key, 'Turn on quick unlock'));
       else await keyring.disableBiometrics();
-      set({ keyringState: await keyring.getState() });
+      await refreshKeyring();
       return ok;
     },
 
     changePasscode: async (passcode, kind) => {
       await keyring.changePasscode(getSession().key, passcode, kind);
-      set({ keyringState: await keyring.getState() });
+      await refreshKeyring();
     },
 
     verifyPasscode: async passcode => {
       const result = await keyring.unlockWithPasscode(passcode);
-      set({ keyringState: await keyring.getState() });
+      await refreshKeyring();
       if (result.ok) result.key.fill(0);
       return result.ok;
+    },
+
+    passcodeProblem: () => {
+      const wait = Math.ceil(((get().keyringState?.lockedUntil ?? 0) - Date.now()) / 1000);
+      return wait > 0 ? `Too many attempts. Try again in ${wait}s.` : 'That’s not your passcode.';
     },
 
     markRevealed: () => set({ revealUntil: Date.now() + REVEAL_GRACE_MS }),
@@ -481,7 +543,7 @@ export const useVault = create<VaultStore>((set, get) => {
         repo.listMoney(),
         repo.listOccasions(),
       ]);
-      set({ folders, items, bills, money, occasions });
+      show({ folders, items, bills, money, occasions });
     },
 
     // ── Folders ──
@@ -498,7 +560,7 @@ export const useVault = create<VaultStore>((set, get) => {
         color: folderColor(finalName),
         keywords: words.filter(Boolean),
       });
-      set(state => ({ folders: [...state.folders, folder] }));
+      show({ folders: [...get().folders, folder] });
       return folder;
     },
 
@@ -506,14 +568,14 @@ export const useVault = create<VaultStore>((set, get) => {
       const { repo } = getSession();
       // A folder the user edits is theirs now; it keeps its smart key so auto-filing still finds it.
       await repo.updateFolder(id, { ...patch, auto: false });
-      set({ folders: await repo.listFolders() });
+      show({ folders: await repo.listFolders() });
     },
 
     moveFolder: async (id, parentId) => {
       const { repo } = getSession();
       await repo.moveFolder(id, parentId);
       await repo.updateFolder(id, { auto: false });
-      set({ folders: await repo.listFolders() });
+      show({ folders: await repo.listFolders() });
     },
 
     deleteFolder: async (id, mode) => {
@@ -526,7 +588,8 @@ export const useVault = create<VaultStore>((set, get) => {
       const { repo } = getSession();
       const item = await repo.createItem(input);
       const shouldFile = options?.autoFile ?? (get().settings.autoFile && !input.folderIds?.length);
-      if (shouldFile) await autoFileItem(repo, item.id, classifyInputFor(item));
+      // It is saved either way. Without a folder it waits in the Inbox.
+      if (shouldFile) await autoFileItem(repo, item.id, classifyInputFor(item)).catch(() => undefined);
       await get().reload();
       if (item.type === 'link' && item.url) get().enrich(item.id);
       return (await repo.getItem(item.id)) ?? item;
@@ -540,8 +603,7 @@ export const useVault = create<VaultStore>((set, get) => {
     setItemFolders: async (id, folderIds) => {
       const { repo } = getSession();
       const before = (await repo.getItem(id))?.folderIds ?? [];
-      await repo.setItemFolders(id, folderIds);
-      await repo.updateItem(id, { filing: 'manual' });
+      await repo.setItemFolders(id, folderIds, { filing: 'manual' });
       // A folder Adukku made by itself ("Goa", "Recipes") goes away once its last item is moved out.
       const dropped = before.filter(f => !folderIds.includes(f));
       const removed = dropped.length ? await pruneEmptyAutoFolders(repo, dropped) : [];
@@ -619,7 +681,7 @@ export const useVault = create<VaultStore>((set, get) => {
     createBill: async input => {
       const { repo } = getSession();
       const bill = await repo.createBill(input);
-      set({ bills: await repo.listBills() });
+      show({ bills: await repo.listBills() });
       // Asked once, the first time something needs a reminder. Bills still show in the app without it.
       void ensureReminderPermission();
       return bill;
@@ -628,13 +690,13 @@ export const useVault = create<VaultStore>((set, get) => {
     updateBill: async (id, patch) => {
       const { repo } = getSession();
       await repo.updateBill(id, patch);
-      set({ bills: await catchUpAutopay(repo, Date.now()), money: await repo.listMoney() });
+      show({ bills: await catchUpAutopay(repo, Date.now()), money: await repo.listMoney() });
     },
 
     deleteBill: async id => {
       const { repo } = getSession();
       await repo.deleteBill(id);
-      set({ bills: await repo.listBills(), money: await repo.listMoney() });
+      show({ bills: await repo.listBills(), money: await repo.listMoney() });
     },
 
     markBillPaid: async id => {
@@ -677,7 +739,7 @@ export const useVault = create<VaultStore>((set, get) => {
         await repo.recordPayments(id, [{ dueAt: bill.dueAt, paidAt: at, amount: undefined, auto: false }], settle.nextDueAt);
       }
       const [bills, money] = await Promise.all([repo.listBills(), repo.listMoney()]);
-      set({ bills, money });
+      show({ bills, money });
       return bills.find(b => b.id === id);
     },
 
@@ -685,7 +747,7 @@ export const useVault = create<VaultStore>((set, get) => {
       const { repo } = getSession();
       const ok = await repo.undoLastPayment(id);
       const [bills, money] = await Promise.all([repo.listBills(), repo.listMoney()]);
-      set({ bills, money });
+      show({ bills, money });
       return ok;
     },
 
@@ -693,20 +755,20 @@ export const useVault = create<VaultStore>((set, get) => {
     addMoney: async inputs => {
       const { repo } = getSession();
       const ids = await repo.addMoney(inputs.map(i => ({ ...i, at: i.at || Date.now() })));
-      set({ money: await repo.listMoney() });
+      show({ money: await repo.listMoney() });
       return ids;
     },
 
     updateMoney: async (id, patch) => {
       const { repo } = getSession();
       await repo.updateMoney(id, patch);
-      set({ money: await repo.listMoney() });
+      show({ money: await repo.listMoney() });
     },
 
     deleteMoney: async ids => {
       const { repo } = getSession();
       await repo.deleteMoney(ids);
-      set({ money: await repo.listMoney() });
+      show({ money: await repo.listMoney() });
     },
 
     ensureSmartFolder: async (key, name, emoji) => {
@@ -714,7 +776,7 @@ export const useVault = create<VaultStore>((set, get) => {
       const found = (await repo.listFolders()).find(f => f.smartKey === key);
       if (found) return found.id;
       const folder = await repo.createFolder({ parentId: null, name, emoji, auto: true, smartKey: key });
-      set({ folders: await repo.listFolders() });
+      show({ folders: await repo.listFolders() });
       return folder.id;
     },
 
@@ -722,7 +784,7 @@ export const useVault = create<VaultStore>((set, get) => {
     addOccasions: async inputs => {
       const { repo } = getSession();
       const n = await repo.addOccasions(inputs);
-      set({ occasions: await repo.listOccasions() });
+      show({ occasions: await repo.listOccasions() });
       void ensureReminderPermission();
       return n;
     },
@@ -730,13 +792,13 @@ export const useVault = create<VaultStore>((set, get) => {
     updateOccasion: async (id, patch) => {
       const { repo } = getSession();
       await repo.updateOccasion(id, patch);
-      set({ occasions: await repo.listOccasions() });
+      show({ occasions: await repo.listOccasions() });
     },
 
     deleteOccasion: async id => {
       const { repo } = getSession();
       await repo.deleteOccasion(id);
-      set({ occasions: await repo.listOccasions() });
+      show({ occasions: await repo.listOccasions() });
     },
 
     addToWatchlist: async (service, title) => {
@@ -758,15 +820,15 @@ export const useVault = create<VaultStore>((set, get) => {
     setWatch: async (itemId, service) => {
       const item = get().items.find(i => i.id === itemId);
       if (!item) return;
-      const { watch: _old, ...rest } = item.meta;
-      await get().updateItem(itemId, { meta: service ? { ...rest, watch: { service } } : rest });
       const { repo } = getSession();
+      const { watch: _old, ...rest } = item.meta;
+      await repo.updateItem(itemId, { meta: service ? { ...rest, watch: { service } } : rest });
       if (service) {
         const folderId = await watchFolderId(repo, service);
         if (!item.folderIds.includes(folderId)) await repo.setItemFolders(itemId, [...item.folderIds, folderId]);
       } else {
         // Out of Watchlist › <service> too; its other folders stay.
-        const watchFolders = new Set(get().folders.filter(f => f.smartKey?.startsWith('watchlist:')).map(f => f.id));
+        const watchFolders = new Set((await repo.listFolders()).filter(f => f.smartKey?.startsWith('watchlist:')).map(f => f.id));
         const keep = item.folderIds.filter(id => !watchFolders.has(id));
         if (keep.length !== item.folderIds.length) await repo.setItemFolders(itemId, keep);
       }
@@ -795,6 +857,7 @@ export const useVault = create<VaultStore>((set, get) => {
     processShare: async share => {
       const deps = ingestDeps(get);
       const outcomes = await ingestShare(share, deps);
+      shareDone(share.id);
       await get().reload();
       for (const o of outcomes) {
         if (o.status === 'saved' && o.type === 'link') get().enrich(o.itemId);
@@ -852,13 +915,15 @@ export const useVault = create<VaultStore>((set, get) => {
       try {
         const result = await readBackupFile(repo.exclusive.bind(repo), password, uri, Date.now());
         await get().reload();
-        set({ bills: await repo.listBills() });
-        return result;
-      } finally {
         deleteImportedCopy(uri);
+        return result;
+      } catch (e) {
+        // A mistyped password can be corrected, so the copy stays until the screen is done with it.
+        if (!(e instanceof WrongBackupPasswordError)) deleteImportedCopy(uri);
+        throw e;
       }
     },
-  };
+  });
 });
 
 export { deleteExportedBackup };

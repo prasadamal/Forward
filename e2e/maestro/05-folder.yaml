@@ -1,0 +1,20 @@
+appId: app.ariyoo.adukku
+name: A new folder from the folder panel
+---
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Sorted automatically"
+    direction: DOWN
+- tapOn: "Sorted automatically"
+- extendedWaitUntil:
+    visible: "New folder"
+    timeout: 15000
+- tapOn: "New folder"
+- extendedWaitUntil:
+    visible: "Folder name"
+    timeout: 15000
+- tapOn: "Folder name"
+- inputText: "Tea shops"
+- extendedWaitUntil:
+    visible: "Tea shops"
+    timeout: 10000

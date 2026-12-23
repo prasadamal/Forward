@@ -5,8 +5,11 @@ What is already done in the repository, and what only the owner can do. Work top
 ## Done in the repository
 
 - [x] App ID `app.ariyoo.adukku` on both platforms (final; never change it after the first upload); Expo SDK 55 (Android API 36, Xcode 26).
-- [x] CI on every push and pull request: typecheck, 309 unit tests, Android and iOS bundles,
+- [x] CI on every push and pull request: typecheck, 423 unit tests, Android and iOS bundles,
       native project generation including the iOS share extension.
+- [x] An Android emulator check (`.github/workflows/device-check.yml`, Android 14 and 16): a new vault with a
+      password, a note and a folder, locking, a wrong password, sharing in while open and while locked, a search
+      link, the largest text, 1,500 random taps, and that the keyboard never covers what is needed next.
 - [x] Privacy policy text (`PRIVACY.md`) and a workflow that publishes it as a web page.
 - [x] In-app link to the policy (Settings › Privacy & security).
 - [x] Store listing copy (`LISTING.md`) and privacy-form answers (`DATA_SAFETY.md`).
@@ -43,7 +46,8 @@ What is already done in the repository, and what only the owner can do. Work top
 
 ## Device test (run on one Android phone and one iPhone)
 
-These need real hardware; none of them can be checked in CI.
+These need real hardware. The emulator check above covers part of rows 1, 6, 9, 10 and 11; everything with
+fingerprints, other apps' share sheets, large files and iPhone still needs a phone.
 
 | # | Do | Expect |
 | --- | --- | --- |

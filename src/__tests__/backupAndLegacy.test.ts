@@ -1,7 +1,7 @@
 import { SqlJsDatabase } from '../testing/sqljsDatabase';
 import { configureConnection, migrate } from '../db/schema';
 import { VaultRepository } from '../db/repository';
-import { backupPassphrase, exportBackup, mergeFromAttached } from '../db/backup';
+import { backupPassphrase, exportBackup, importBackup, mergeFromAttached, WrongBackupPasswordError } from '../db/backup';
 import { importLegacyData, LEGACY_STORAGE_KEY, LegacyStorage } from '../db/legacyImport';
 
 let seq = 0;
@@ -118,6 +118,46 @@ describe('backup merge', () => {
     await db.close();
   });
 
+  it('knows a folder it made by itself wherever it was moved, and takes over missing pictures', async () => {
+    const { db, repo } = await freshRepo();
+    const trips = await repo.createFolder({ parentId: null, name: 'Trips' });
+    const goa = await repo.createFolder({ parentId: trips.id, name: 'Goa 2026', auto: true, smartKey: 'place:goa' });
+    const old = await repo.createItem({ id: 'i1', type: 'link', title: 'Beach shack', source: 'web' });
+    expect(old.hasThumb).toBe(false);
+
+    await db.exec("ATTACH DATABASE ':memory:' AS bk");
+    const bkSql = (await db.all<{ sql: string }>(
+      "SELECT sql FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL",
+    )).map(r => r.sql.replace(/CREATE TABLE (IF NOT EXISTS )?(\w+)/, 'CREATE TABLE bk.$2'));
+    for (const sql of bkSql) await db.exec(sql);
+    await db.exec(`
+      INSERT INTO bk.folders (id, parent_id, name, auto, smart_key, created_at, updated_at) VALUES ('b-goa', NULL, 'Goa', 1, 'place:goa', 1, 1);
+      INSERT INTO bk.items (id, type, title, source, has_thumb, created_at, updated_at) VALUES
+        ('i1', 'link', 'Beach shack', 'web', 1, 1, 1), ('i2', 'link', 'Ferry times', 'web', 0, 1, 1);
+      INSERT INTO bk.item_folders (item_id, folder_id, added_at) VALUES ('i2', 'b-goa', 1);
+      INSERT INTO bk.blobs (item_id, kind, mime, size, data) VALUES ('i1', 'thumb', 'image/png', 1, x'01');
+    `);
+    expect(await mergeFromAttached(db, 'bk', 9)).toEqual({ items: 1, folders: 0, bills: 0 });
+    expect((await repo.listFolders()).map(f => f.name).sort()).toEqual(['Goa 2026', 'Trips']);
+    expect((await repo.getItem('i2'))?.folderIds).toEqual([goa.id]);
+    expect((await repo.getItem('i1'))?.hasThumb).toBe(true);
+    await db.close();
+  });
+
+  it('opens a backup with a space in its name, and says so when the password is wrong', async () => {
+    const { db } = await freshRepo();
+    const sent: string[] = [];
+    // What SQLCipher answers to a wrong password: it reads the file's first page while attaching.
+    const wrong = { ...db, exec: async (sql: string) => { sent.push(sql); throw new Error('file is not a database'); } };
+    await expect(
+      importBackup(wrong as unknown as typeof db, 'monsoon tea', 'file:///data/user/0/cache/My%20phone%20%231%27s.forward', 1),
+    ).rejects.toThrow(WrongBackupPasswordError);
+    expect(sent[0]).toContain("ATTACH DATABASE '/data/user/0/cache/My phone #1''s.forward' AS bk");
+    const full = { ...db, exec: async () => { throw new Error('database or disk is full'); } };
+    await expect(importBackup(full as unknown as typeof db, 'monsoon tea', '/x.forward', 1)).rejects.toThrow('disk is full');
+    await db.close();
+  });
+
   it('uses an ASCII-safe passphrase and validates the password length', async () => {
     expect(backupPassphrase("it's")).toBe('69742773');
     const { db } = await freshRepo();
@@ -180,6 +220,37 @@ describe('legacy import', () => {
     const note = items.find(i => i.type === 'note')!;
     expect(note).toMatchObject({ title: 'Note', text: 'buy milk', createdAt: 7_000, trashedAt: undefined });
     expect(note.folderIds).toEqual([folders.find(f => f.name === 'Archive')!.id]);
+    await db.close();
+  });
+
+  it('picks up where it left off after an interruption, and skips malformed notes', async () => {
+    const { db, repo } = await freshRepo();
+    const data = {
+      notes: [
+        { id: 'a', title: 'First', content: 'one', folderIds: ['f1'] },
+        { id: 'b', title: 42, content: { not: 'text' }, folderIds: 'f1', tags: 'x' },
+        { id: 'c', title: 'Third', content: 'three' },
+      ],
+      folders: [{ id: 'f1', name: 'Kochi' }],
+    };
+    // First run dies after the first note is saved.
+    const realCreate = repo.createItem.bind(repo);
+    let calls = 0;
+    repo.createItem = async input => {
+      if (++calls === 2) throw new Error('app killed');
+      return realCreate(input);
+    };
+    const first = storage(data);
+    await expect(importLegacyData(repo, first, 1)).rejects.toThrow('app killed');
+    expect(first.removed).toBe(false);
+    repo.createItem = realCreate;
+
+    const second = storage(data);
+    expect(await importLegacyData(repo, second, 1)).toBe(2);
+    expect(second.removed).toBe(true);
+    const items = await repo.listItems();
+    expect(items.map(i => i.title).sort()).toEqual(['First', 'Note', 'Third']);
+    expect((await repo.listFolders()).map(f => f.name)).toEqual(['Kochi']);
     await db.close();
   });
 

@@ -1,0 +1,16 @@
+appId: app.ariyoo.adukku
+name: The vault opens with the largest text size
+---
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 60000
+- tapOn: "Password"
+- inputText: "monsoon tea 27"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Unlock"
+    direction: DOWN
+- tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: "What are you looking for\\?"
+    timeout: 60000

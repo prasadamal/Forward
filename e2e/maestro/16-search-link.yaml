@@ -1,0 +1,17 @@
+appId: app.ariyoo.adukku
+name: A search link asks to unlock first when the vault is locked, then shows what it asked for
+---
+- extendedWaitUntil:
+    visible: "Welcome back|.*Homestay in Kumbalangi.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Welcome back"
+    commands:
+      - tapOn: "Password"
+      - inputText: "monsoon tea 27"
+      - tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: ".*Homestay in Kumbalangi.*"
+    timeout: 60000
+- assertNotVisible: "What are you looking for\\?"

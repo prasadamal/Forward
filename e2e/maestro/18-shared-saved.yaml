@@ -1,0 +1,19 @@
+appId: app.ariyoo.adukku
+name: What was just shared in is saved (after unlocking, if the vault is locked)
+---
+- extendedWaitUntil:
+    visible: "Welcome back|.*${SHARED}.*"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Welcome back"
+    commands:
+      - tapOn: "Password"
+      - inputText: "monsoon tea 27"
+      - tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: ".*${SHARED}.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Saved"
+    timeout: 30000

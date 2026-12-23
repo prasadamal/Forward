@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
+import { keepOpen } from '../store/session';
 import { DocMeta, ItemMeta, TicketKind, TicketMeta } from '../types';
 import { dayNoon, formatDay } from '../bills/plan';
 import {
@@ -18,7 +19,7 @@ import {
 import { localShare, pickDocuments, pickMedia } from '../actions/files';
 import { canReadPictures, recognizePicture } from '../recognize/reader';
 import { space, useTheme } from '../theme';
-import { Button, Chip, Header, ListRow, Screen, Section, TextField, Txt } from '../ui/primitives';
+import { Button, Chip, Header, KeyboardRoom, ListRow, Screen, Section, TextField, Txt } from '../ui/primitives';
 import { MonthCalendar } from '../ui/bills';
 import { toast } from '../ui/Toast';
 
@@ -96,15 +97,15 @@ export default function PassEditScreen() {
     toast('Filled in from the ticket. Check it’s right.', 'sparkles-outline');
   }
 
+  const walletFolder = () =>
+    isTicket ? ensureSmartFolder('wallet:tickets', 'Tickets', '🎫') : ensureSmartFolder('wallet:documents', 'Documents', '🗂️');
+
   const attach = async (pick: typeof pickMedia) => {
     try {
       const files = (await pick()).slice(0, 1);
       if (!files.length) return;
       setBusy(true);
-      const folderId = isTicket
-        ? await ensureSmartFolder('wallet:tickets', 'Tickets', '🎫')
-        : await ensureSmartFolder('wallet:documents', 'Documents', '🗂️');
-      const outcomes = await processShare(localShare(files, folderId));
+      const outcomes = await keepOpen(async () => processShare(localShare(files, await walletFolder())));
       const saved = outcomes.find(o => o.status === 'saved' || o.status === 'duplicate');
       if (!saved) {
         const failed = outcomes.find(o => o.status === 'failed');
@@ -152,18 +153,18 @@ export default function PassEditScreen() {
         meta = { ...(item?.meta ?? {}), doc, ...(remindAt ? { reminder: { at: remindAt } } : {}) };
         name = name || docDef?.label || 'Document';
       }
-      const folderId = isTicket
-        ? await ensureSmartFolder('wallet:tickets', 'Tickets', '🎫')
-        : await ensureSmartFolder('wallet:documents', 'Documents', '🗂️');
-      if (item) {
-        await updateItem(item.id, { title: name, meta, ...(isTicket ? {} : { sensitive: true }) });
-        if (!item.folderIds.includes(folderId)) await setItemFolders(item.id, [...item.folderIds, folderId]);
-      } else {
-        await createItem(
-          { type: 'note', title: name, text: '', source: 'manual', folderIds: [folderId], filing: 'manual', meta, sensitive: !isTicket },
-          { autoFile: false },
-        );
-      }
+      await keepOpen(async () => {
+        const folderId = await walletFolder();
+        if (item) {
+          await updateItem(item.id, { title: name, meta, ...(isTicket ? {} : { sensitive: true }) });
+          if (!item.folderIds.includes(folderId)) await setItemFolders(item.id, [...item.folderIds, folderId]);
+        } else {
+          await createItem(
+            { type: 'note', title: name, text: '', source: 'manual', folderIds: [folderId], filing: 'manual', meta, sensitive: !isTicket },
+            { autoFile: false },
+          );
+        }
+      });
       toast(isTicket ? 'Ticket saved in your Wallet' : 'Document saved in your Wallet', 'checkmark-circle');
       nav.goBack();
     } catch (e) {
@@ -189,7 +190,7 @@ export default function PassEditScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header onBack={() => nav.goBack()} backLabel="Cancel" right={<Button title="Save" compact onPress={() => void save()} loading={busy} />} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 60 }}>
           <Txt variant="title" style={{ marginBottom: space.lg }}>
@@ -298,7 +299,7 @@ export default function PassEditScreen() {
             </Section>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Screen>
   );
 }

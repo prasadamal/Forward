@@ -1,0 +1,23 @@
+appId: app.ariyoo.adukku
+name: Done keeps the shared item and its note
+---
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Done"
+    direction: DOWN
+- tapOn: "Done"
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "What are you looking for\\?|Welcome back"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Welcome back"
+    commands:
+      - tapOn: "Password"
+      - inputText: "monsoon tea 27"
+      - tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: ".*Homestay in Kumbalangi.*"
+    timeout: 30000

@@ -19,6 +19,22 @@ export function BootScreen() {
   );
 }
 
+/** Lies over the vault while the app is off the screen (see useAutoLock). */
+export function CoverScreen() {
+  const { c } = useTheme();
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Screen>
+        <View style={styles.center}>
+          <View style={[styles.logo, { backgroundColor: c.accent }]}>
+            <Ionicons name="paper-plane" size={30} color={c.onAccent} />
+          </View>
+        </View>
+      </Screen>
+    </View>
+  );
+}
+
 function confirmErase(erase: () => Promise<void>) {
   Alert.alert('Start fresh?', 'The unreadable vault on this phone will be deleted. You can restore an Adukku backup file afterwards.', [
     { text: 'Cancel', style: 'cancel' },

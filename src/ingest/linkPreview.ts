@@ -149,16 +149,17 @@ async function youtubePreview(url: string, fetchFn: FetchFn, timeoutMs: number):
     'application/json',
   );
   const out: LinkPreview = { siteName: 'YouTube' };
+  // Offline (or a video that can't be embedded): no picture address made up from the link here, or the
+  // item would count as previewed and never get its title.
+  if (!res) return out;
   if (id) out.imageUrl = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-  if (res) {
-    try {
-      const json = (await res.json()) as { title?: string; author_name?: string; thumbnail_url?: string };
-      out.title = json.title;
-      out.author = json.author_name;
-      out.imageUrl = out.imageUrl ?? json.thumbnail_url;
-    } catch {
-      // ignore malformed JSON
-    }
+  try {
+    const json = (await res.json()) as { title?: string; author_name?: string; thumbnail_url?: string };
+    out.title = json.title;
+    out.author = json.author_name;
+    out.imageUrl = out.imageUrl ?? json.thumbnail_url;
+  } catch {
+    // ignore malformed JSON
   }
   return clean(out);
 }

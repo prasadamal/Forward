@@ -137,7 +137,7 @@ export async function saveImport(groups: ImportGroup[], options: ImportOptions, 
         folderIds,
         createdAt,
       });
-      if (!folderIds.length && options.autoFile) await autoFileItem(repo, item.id, classifyInputFor(item));
+      if (!folderIds.length) await sort(item);
       return 'saved';
     }
 
@@ -159,7 +159,12 @@ export async function saveImport(groups: ImportGroup[], options: ImportOptions, 
       createdAt,
     });
     result.linkIds.push(item.id);
-    if (!folderIds.length && options.autoFile) await autoFileItem(repo, item.id, classifyInputFor(item));
+    if (!folderIds.length) await sort(item);
     return 'saved';
+  }
+
+  /** Into folders, if asked. An item that can't be sorted is still saved (it waits in the Inbox), not failed. */
+  async function sort(item: Item): Promise<void> {
+    if (options.autoFile) await autoFileItem(repo, item.id, classifyInputFor(item)).catch(() => undefined);
   }
 }

@@ -169,3 +169,7 @@ export function clearMemoryFiles(): void {
 export function clearLeftoverTempFiles(): void {
   // Nothing outlives the page on the web.
 }
+
+export function clearLeftoverShares(): void {
+  // The same here.
+}

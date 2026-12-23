@@ -132,7 +132,9 @@
           "enabled": true
         }
       ],
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withBackButton",
+      "./plugins/withReopened"
     ],
     "extra": {
       "privacyPolicyUrl": "https://ariyoo.app/legal/adukku/privacy/",

@@ -5,7 +5,7 @@ import { useVault } from '../store/vault';
 import { PasscodeKind, validatePasscode } from '../security/keyring';
 import { biometricLabel, confirmDeviceOwner, getBiometricSupport } from '../security/biometrics';
 import { space, useTheme } from '../theme';
-import { Button, Header, Screen, TextField, Txt } from '../ui/primitives';
+import { Button, Header, Screen, StepBody, TextField, Txt } from '../ui/primitives';
 import { PIN_LENGTH, PinDots, PinPad } from '../ui/PinPad';
 import { toast } from '../ui/Toast';
 
@@ -17,6 +17,7 @@ export default function ChangePasscodeScreen() {
   const currentKind = useVault(s => s.keyringState?.passcodeKind ?? 'pin');
   const biometrics = useVault(s => !!s.keyringState?.biometrics);
   const verifyPasscode = useVault(s => s.verifyPasscode);
+  const passcodeProblem = useVault(s => s.passcodeProblem);
   const changePasscode = useVault(s => s.changePasscode);
   const [step, setStep] = useState<Step>('verify');
   const [kind, setKind] = useState<PasscodeKind>(currentKind);
@@ -39,11 +40,11 @@ export default function ChangePasscodeScreen() {
     setError(null);
     if (step === 'verify') {
       setBusy(true);
-      const ok = await verifyPasscode(v);
+      const ok = await verifyPasscode(v).catch(() => false);
       setBusy(false);
       setValue('');
       if (ok) setStep('create');
-      else setError('That’s not your current passcode.');
+      else setError(passcodeProblem());
       return;
     }
     if (step === 'create') {
@@ -86,7 +87,7 @@ export default function ChangePasscodeScreen() {
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']}>
       <Header onBack={() => nav.goBack()} title={title} />
-      <View style={{ flex: 1, paddingHorizontal: space.lg }}>
+      <StepBody typing={activeKind === 'password'} style={{ paddingHorizontal: space.lg }}>
         {step === 'create' ? (
           <Txt variant="caption" color={c.textSecondary}>
             Your vault key stays the same — only the lock around it changes.
@@ -147,7 +148,7 @@ export default function ChangePasscodeScreen() {
             </Txt>
           </Pressable>
         ) : null}
-      </View>
+      </StepBody>
     </Screen>
   );
 }

@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { withAutoLockSuspended } from '../security/autoLock';
 import { Item } from '../types';
 import { planReminderSync, REMINDER_PREFIX, reminderId, Scheduled } from './plan';
 
@@ -36,7 +37,8 @@ export async function ensureReminderPermission(): Promise<boolean> {
     const current = await Notifications.getPermissionsAsync();
     if (current.granted) return true;
     if (!current.canAskAgain) return false;
-    return (await Notifications.requestPermissionsAsync()).granted;
+    // Android shows the question as a screen of its own, over the app: that isn't leaving it.
+    return (await withAutoLockSuspended(() => Notifications.requestPermissionsAsync())).granted;
   } catch {
     return false;
   }

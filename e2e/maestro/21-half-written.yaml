@@ -1,0 +1,22 @@
+appId: app.ariyoo.adukku
+name: A note, half-written
+---
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 60000
+- tapOn: "Password"
+- inputText: "monsoon tea 27"
+- tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: "What are you looking for\\?"
+    timeout: 60000
+- tapOn: "Add something"
+- extendedWaitUntil:
+    visible: "Add to Adukku"
+    timeout: 15000
+- tapOn: "Add Note"
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 15000
+- tapOn: "Note"
+- inputText: "Half a thought, device test"

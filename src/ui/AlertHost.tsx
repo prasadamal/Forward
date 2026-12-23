@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertButton, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { create } from 'zustand';
+import { useBackCloses } from '../navigation/browserBack';
 import { radius, space, useTheme } from '../theme';
 import { Button, Txt } from './primitives';
 
@@ -43,22 +44,26 @@ export function AlertHost() {
   const { c } = useTheme();
   const current = useAlerts(s => s.queue[0]);
   const shift = useAlerts(s => s.shift);
-  if (!current) return null;
-
   const press = (b?: AlertButton) => {
     shift();
     b?.onPress?.();
   };
-  const cancel = current.buttons.find(b => b.style === 'cancel');
+  const cancel = current?.buttons.find(b => b.style === 'cancel');
+  const close = () => {
+    if (current?.cancelable) press(cancel);
+  };
+  useBackCloses(!!current, close);
+  if (!current) return null;
+
   // Cancel last on the page, like a phone sheet: the action you came for sits on top.
   const ordered = [...current.buttons.filter(b => b.style !== 'cancel'), ...(cancel ? [cancel] : [])];
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => current.cancelable && press(cancel)}>
+    <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.wrap}>
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }]}
-          onPress={() => current.cancelable && press(cancel)}
+          onPress={close}
           accessibilityLabel="Close"
         />
         <View style={[styles.box, { backgroundColor: c.surface, borderColor: c.border }]} accessibilityRole="alert">

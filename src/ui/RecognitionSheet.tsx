@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
+import { keepOpen } from '../store/session';
 import { AnyRecognition } from '../recognize/everything';
 import { useApplyStatement } from '../money/useApplyStatement';
 import { categoryOf, methodLabel } from '../money/categories';
@@ -104,105 +105,110 @@ export function RecognitionSheet({
     return items.find(i => i.type === 'card' && !i.trashedAt && i.meta.card?.last4 === last4);
   }
 
+  const save = async () => {
+    if (result.kind === 'bill') {
+      const b = result.bill;
+      const isCard = b.kind === 'card';
+      if (!b.dueAt) {
+        onClose();
+        nav.navigate('BillEdit', { service: isCard ? 'credit-card' : 'other' });
+        return;
+      }
+      if (isCard && b.amount !== undefined) {
+        // Next month's statement updates the same card's bill instead of adding another.
+        toast(await applyStatement({ issuer: b.issuer, last4: b.last4, amount: b.amount, minimum: b.minimum, currency: b.currency, dueAt: b.dueAt }));
+        onClose();
+        return;
+      }
+      const card = b.last4 ? walletCard(b.last4) : undefined;
+      const name = b.issuer ? `${b.issuer} card` : b.last4 ? `Card ending ${b.last4}` : isCard ? 'Credit card bill' : 'Bill';
+      const due = dayNoon(b.dueAt);
+      await createBill({
+        kind: isCard ? 'card' : 'bill',
+        name: isCard ? name : b.issuer ?? 'Bill',
+        service: isCard ? 'credit-card' : undefined,
+        emoji: isCard ? '💳' : '🧾',
+        amount: b.amount,
+        currency: b.currency,
+        cycle: 'monthly',
+        dueAt: due,
+        anchorDay: new Date(due).getDate(),
+        remindDays: 3,
+        autopay: false,
+        cardItemId: card?.id,
+        note: b.minimum !== undefined ? `Minimum due ${formatMoney(b.minimum, b.currency)}` : '',
+      });
+      toast('Added to Bills');
+    } else if (result.kind === 'ticket') {
+      const t = result.ticket;
+      const item = items.find(i => i.id === imageItemId);
+      const ticket = { kind: t.kind, startsAt: t.startsAt ?? Date.now(), from: t.from, to: t.to, place: t.place, seats: t.seats, bookingRef: t.bookingRef };
+      const remindAt = ticketReminderAt(ticket, Date.now());
+      const title = t.title ?? (t.from && t.to ? `${t.from} → ${t.to}` : `${TICKET_KINDS.find(k => k.key === t.kind)?.label ?? 'Ticket'} ticket`);
+      await updateItem(imageItemId, {
+        title,
+        meta: { ...(item?.meta ?? {}), ticket, ...(remindAt ? { reminder: { at: remindAt } } : {}) },
+      });
+      const folderId = await ensureSmartFolder('wallet:tickets', 'Tickets', '🎫');
+      await setItemFolders(imageItemId, [folderId]);
+      toast('Added to Wallet › Tickets');
+    } else if (result.kind === 'payment') {
+      const p = result.payment;
+      const card = p.method === 'card' && p.last4 ? walletCard(p.last4) : undefined;
+      await addMoney([
+        {
+          kind: p.kind,
+          amount: p.amount,
+          currency: p.currency,
+          category: p.category,
+          method: p.method,
+          cardItemId: card?.id,
+          note: p.party ?? '',
+          at: p.day && p.day < Date.now() - 12 * 3600 * 1000 ? p.day : Date.now(),
+          source: 'picture',
+        },
+      ]);
+      toast(p.kind === 'income' ? 'Added to income' : 'Added to spending');
+    } else if (result.kind === 'login') {
+      const l = result.login;
+      await createItem(
+        {
+          type: 'login',
+          title: l.website ?? l.username ?? 'Login',
+          source: 'manual',
+          sensitive: true,
+          meta: { login: { username: l.username ?? '', website: l.website ?? '', passwordChangedAt: Date.now() } },
+          secret: { login: { password: l.password } },
+        },
+        { autoFile: false },
+      );
+      await updateItem(imageItemId, { sensitive: true });
+      toast('Saved to your Wallet');
+    } else {
+      const t = result.totp;
+      await createItem(
+        {
+          type: 'login',
+          title: t.issuer ?? t.account ?? 'Two-factor code',
+          source: 'manual',
+          sensitive: true,
+          meta: { login: { username: t.account ?? '', website: '', hasTotp: true } },
+          secret: { login: { password: '', totp: t.uri } },
+        },
+        { autoFile: false },
+      );
+      await updateItem(imageItemId, { sensitive: true });
+      toast('Two-factor codes added to your Wallet');
+    }
+    onClose();
+  };
+
   const accept = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      if (result.kind === 'bill') {
-        const b = result.bill;
-        const isCard = b.kind === 'card';
-        if (!b.dueAt) {
-          onClose();
-          nav.navigate('BillEdit', { service: isCard ? 'credit-card' : 'other' });
-          return;
-        }
-        if (isCard && b.amount !== undefined) {
-          // Next month's statement updates the same card's bill instead of adding another.
-          toast(await applyStatement({ issuer: b.issuer, last4: b.last4, amount: b.amount, minimum: b.minimum, currency: b.currency, dueAt: b.dueAt }));
-          onClose();
-          return;
-        }
-        const card = b.last4 ? walletCard(b.last4) : undefined;
-        const name = b.issuer ? `${b.issuer} card` : b.last4 ? `Card ending ${b.last4}` : isCard ? 'Credit card bill' : 'Bill';
-        const due = dayNoon(b.dueAt);
-        await createBill({
-          kind: isCard ? 'card' : 'bill',
-          name: isCard ? name : b.issuer ?? 'Bill',
-          service: isCard ? 'credit-card' : undefined,
-          emoji: isCard ? '💳' : '🧾',
-          amount: b.amount,
-          currency: b.currency,
-          cycle: 'monthly',
-          dueAt: due,
-          anchorDay: new Date(due).getDate(),
-          remindDays: 3,
-          autopay: false,
-          cardItemId: card?.id,
-          note: b.minimum !== undefined ? `Minimum due ${formatMoney(b.minimum, b.currency)}` : '',
-        });
-        toast('Added to Bills');
-      } else if (result.kind === 'ticket') {
-        const t = result.ticket;
-        const item = items.find(i => i.id === imageItemId);
-        const ticket = { kind: t.kind, startsAt: t.startsAt ?? Date.now(), from: t.from, to: t.to, place: t.place, seats: t.seats, bookingRef: t.bookingRef };
-        const remindAt = ticketReminderAt(ticket, Date.now());
-        const title = t.title ?? (t.from && t.to ? `${t.from} → ${t.to}` : `${TICKET_KINDS.find(k => k.key === t.kind)?.label ?? 'Ticket'} ticket`);
-        await updateItem(imageItemId, {
-          title,
-          meta: { ...(item?.meta ?? {}), ticket, ...(remindAt ? { reminder: { at: remindAt } } : {}) },
-        });
-        const folderId = await ensureSmartFolder('wallet:tickets', 'Tickets', '🎫');
-        await setItemFolders(imageItemId, [folderId]);
-        toast('Added to Wallet › Tickets');
-      } else if (result.kind === 'payment') {
-        const p = result.payment;
-        const card = p.method === 'card' && p.last4 ? walletCard(p.last4) : undefined;
-        await addMoney([
-          {
-            kind: p.kind,
-            amount: p.amount,
-            currency: p.currency,
-            category: p.category,
-            method: p.method,
-            cardItemId: card?.id,
-            note: p.party ?? '',
-            at: p.day && p.day < Date.now() - 12 * 3600 * 1000 ? p.day : Date.now(),
-            source: 'picture',
-          },
-        ]);
-        toast(p.kind === 'income' ? 'Added to income' : 'Added to spending');
-      } else if (result.kind === 'login') {
-        const l = result.login;
-        await createItem(
-          {
-            type: 'login',
-            title: l.website ?? l.username ?? 'Login',
-            source: 'manual',
-            sensitive: true,
-            meta: { login: { username: l.username ?? '', website: l.website ?? '', passwordChangedAt: Date.now() } },
-            secret: { login: { password: l.password } },
-          },
-          { autoFile: false },
-        );
-        await updateItem(imageItemId, { sensitive: true });
-        toast('Saved to your Wallet');
-      } else {
-        const t = result.totp;
-        await createItem(
-          {
-            type: 'login',
-            title: t.issuer ?? t.account ?? 'Two-factor code',
-            source: 'manual',
-            sensitive: true,
-            meta: { login: { username: t.account ?? '', website: '', hasTotp: true } },
-            secret: { login: { password: '', totp: t.uri } },
-          },
-          { autoFile: false },
-        );
-        await updateItem(imageItemId, { sensitive: true });
-        toast('Two-factor codes added to your Wallet');
-      }
-      onClose();
+      // As one: the app locking itself halfway must not leave a password saved and its screenshot in plain sight.
+      await keepOpen(save);
     } catch (e) {
       Alert.alert('Couldn’t save', e instanceof Error ? e.message : String(e));
     } finally {

@@ -8,7 +8,7 @@ import { useWalletItems } from '../store/selectors';
 import { ProtectFromCapture } from '../ui/ProtectFromCapture';
 import { displayHost } from '../ingest/urls';
 import { radius, space, useTheme } from '../theme';
-import { EmptyState, Header, IconButton, ListRow, Screen, SearchField, Section, Txt } from '../ui/primitives';
+import { EmptyState, Header, IconButton, KeyboardRoom, ListRow, Screen, SearchField, Section, Txt } from '../ui/primitives';
 import { PaymentCard } from '../ui/PaymentCard';
 import { Sheet } from '../ui/Sheet';
 import { Item } from '../types';
@@ -82,6 +82,7 @@ export default function WalletScreen() {
   return (
     <Screen>
       <ProtectFromCapture id="wallet" />
+      <KeyboardRoom>
       <ScrollView contentContainerStyle={{ paddingBottom: 48 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <Header
           title="Wallet"
@@ -242,6 +243,7 @@ export default function WalletScreen() {
           ) : null}
         </View>
       </ScrollView>
+      </KeyboardRoom>
 
       <Sheet visible={adding} onClose={() => setAdding(false)} title="Add to wallet">
         <View style={{ paddingHorizontal: space.lg }}>

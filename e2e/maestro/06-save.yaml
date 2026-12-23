@@ -1,0 +1,20 @@
+appId: app.ariyoo.adukku
+name: The folder and the note are saved
+---
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "Tea shops.*"
+    timeout: 15000
+# Google's keyboard has buttons of its own ("Done", and on Android 16 "Use voice typing"): wait until it is gone.
+- extendedWaitUntil:
+    notVisible: "Use voice typing|Voice input|Space"
+    timeout: 8000
+    optional: true
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Hide content"
+    timeout: 15000
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: ".*Filter coffee in Bangalore.*"
+    timeout: 30000

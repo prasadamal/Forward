@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useVault } from '../store/vault';
+import { keepOpen } from '../store/session';
 import { formatDay, formatMoney, parseAmount } from '../bills/plan';
 import { categoryOf, methodLabel } from '../money/categories';
 import {
@@ -86,8 +87,14 @@ export default function MoneyScreen() {
         {
           text: 'Yes, settled',
           onPress: async () => {
-            for (const e of entries) await updateMoney(e.id, { settledAt: Date.now() });
-            toast('Marked as settled');
+            try {
+              await keepOpen(async () => {
+                for (const e of entries) await updateMoney(e.id, { settledAt: Date.now() });
+              });
+              toast('Marked as settled');
+            } catch (e) {
+              Alert.alert('Couldn’t save', e instanceof Error ? e.message : String(e));
+            }
           },
         },
       ],

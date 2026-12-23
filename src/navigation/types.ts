@@ -1,4 +1,5 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
+import type { DraftFields } from '../store/draft';
 import { ItemType, MoneyKind, PayMethod } from '../types';
 
 /** Virtual folders shown alongside real ones. */
@@ -19,7 +20,7 @@ export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Folder: { folderId: string };
   Item: { itemId: string };
-  EditItem: { itemId?: string; type?: ItemType; folderId?: string };
+  EditItem: { itemId?: string; type?: ItemType; folderId?: string; draft?: DraftFields };
   Forwarded: { shareId: string };
   Search: { query?: string } | undefined;
   FolderEdit: { folderId?: string; parentId?: string | null };

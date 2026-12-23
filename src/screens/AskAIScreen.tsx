@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { RootStackParamList } from '../navigation/types';
@@ -10,7 +10,7 @@ import { buildContextPack, selectForAI } from '../memory/contextPack';
 import { shareContextText, shareMemoryFile } from '../memory/shareOut';
 import { copyText } from '../security/clipboard';
 import { radius, space, useTheme } from '../theme';
-import { Button, Chip, Header, Screen, TextField, Txt } from '../ui/primitives';
+import { Button, Chip, Header, KeyboardRoom, Screen, TextField, Txt } from '../ui/primitives';
 import { toast } from '../ui/Toast';
 import { Item } from '../types';
 
@@ -79,7 +79,7 @@ export default function AskAIScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header
           onBack={() => nav.goBack()}
           title="Ask an AI"
@@ -181,7 +181,7 @@ export default function AskAIScreen() {
             disabled={!chosen.length}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Screen>
   );
 }

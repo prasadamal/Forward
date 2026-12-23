@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -9,7 +9,7 @@ import { PayMethod } from '../types';
 import { dayNoon, dueLabel, formatDay, formatMoney, parseAmount } from '../bills/plan';
 import { leftToPay, paidThisCycle } from '../money/plan';
 import { space, useTheme } from '../theme';
-import { Button, Card, Chip, Header, Screen, TextField, Txt } from '../ui/primitives';
+import { Button, Card, Chip, Header, KeyboardRoom, Screen, TextField, Txt } from '../ui/primitives';
 import { BillEmoji, useToneColor } from '../ui/bills';
 import { MethodChips } from '../ui/money';
 import { toast } from '../ui/Toast';
@@ -105,7 +105,7 @@ export default function BillPayScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header onBack={() => nav.goBack()} backLabel="Cancel" />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 60 }}>
           <View style={styles.titleRow}>
@@ -217,7 +217,7 @@ export default function BillPayScreen() {
             </View>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Screen>
   );
 }

@@ -1,0 +1,7 @@
+appId: app.ariyoo.adukku
+name: Unlock works while the keyboard is open, and the note is still there
+---
+- tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: ".*Filter coffee in Bangalore.*"
+    timeout: 60000

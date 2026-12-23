@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -20,7 +20,7 @@ import {
 import { isWatchService, serviceByKey } from '../bills/services';
 import { watchlistFor } from '../bills/watch';
 import { radius, space, useTheme } from '../theme';
-import { Button, Chip, Header, ListRow, Screen, Section, TextField, Txt } from '../ui/primitives';
+import { Button, Chip, Header, KeyboardRoom, ListRow, Screen, Section, TextField, Txt } from '../ui/primitives';
 import { ChoiceSheet } from '../ui/ChoiceSheet';
 import { BillEmoji, MonthCalendar, useToneColor } from '../ui/bills';
 import { toast } from '../ui/Toast';
@@ -175,7 +175,7 @@ export default function BillEditScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Header
           onBack={() => nav.goBack()}
           backLabel="Cancel"
@@ -432,7 +432,7 @@ export default function BillEditScreen() {
             </>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
       <ChoiceSheet
         visible={currencyOpen}
         title="Currency"

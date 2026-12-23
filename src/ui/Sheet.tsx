@@ -1,8 +1,9 @@
 import React, { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBackCloses } from '../navigation/browserBack';
 import { radius, space, useTheme } from '../theme';
-import { Txt } from './primitives';
+import { KeyboardRoom, Txt } from './primitives';
 
 /** Bottom sheet built on Modal. Tapping the backdrop closes it. */
 export function Sheet({
@@ -22,9 +23,10 @@ export function Sheet({
 }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  useBackCloses(visible, onClose);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardRoom>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }]} onPress={onClose} accessibilityLabel="Close" />
         <View style={{ flex: 1 }} pointerEvents="box-none" />
         <View
@@ -51,7 +53,7 @@ export function Sheet({
           ) : null}
           {children}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   );
 }

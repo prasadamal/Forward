@@ -12,13 +12,23 @@ import { ChipKind, chipsOf, isStructured, parseQuery, QueryChip, searchVault, wi
 import { isShareableWithAI } from '../memory/contextPack';
 import { smartAnswer } from '../memory/onDeviceAI';
 import { radius, space, useTheme } from '../theme';
-import { Button, EmptyState, ListRow, Screen, SearchField, Section, Txt } from '../ui/primitives';
+import { Button, EmptyState, KeyboardRoom, ListRow, Screen, SearchField, Section, Txt } from '../ui/primitives';
 import { dueLabel, formatMoney } from '../bills/plan';
 import { OCCASION_EMOJI, whenLabel } from '../occasions/plan';
 import { ItemRow } from '../ui/items';
 import { FolderRow } from '../ui/folders';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+/** The value once it has stayed the same for a moment. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
 
 /** What the search understood ("📍 Bangalore"). Tapping it removes that part. */
 function UnderstoodChip({ chip, onRemove }: { chip: QueryChip; onRemove: () => void }) {
@@ -47,13 +57,15 @@ export default function SearchScreen() {
   const tree = useFolderTree();
   const counts = useFolderCounts();
   const initialQuery = useRoute<RouteProp<RootStackParamList, 'Search'>>().params?.query ?? '';
-  const [query, setQuery] = useState(initialQuery);
+  const [typed, setTyped] = useState(initialQuery);
+  // Everything below follows once the typing pauses, so the keyboard stays quick with thousands of saves.
+  const query = useSettled(typed, 150);
   const [removed, setRemoved] = useState<ChipKind[]>([]);
   const [answer, setAnswer] = useState<string | null>(null);
 
   // An assistant link can open Search again with a new query.
   useEffect(() => {
-    if (initialQuery) setQuery(initialQuery);
+    if (initialQuery) setTyped(initialQuery);
   }, [initialQuery]);
 
   // A new query starts with every understood part switched on again.
@@ -223,11 +235,12 @@ export default function SearchScreen() {
 
   return (
     <Screen>
+      <KeyboardRoom>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md }}>
         <View style={{ flex: 1 }}>
           <SearchField
-            value={query}
-            onChangeText={setQuery}
+            value={typed}
+            onChangeText={setTyped}
             placeholder="Try “cafés in Bangalore last month”"
             autoFocus
           />
@@ -263,6 +276,7 @@ export default function SearchScreen() {
           ) : null
         }
       />
+      </KeyboardRoom>
     </Screen>
   );
 }

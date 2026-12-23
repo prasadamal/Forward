@@ -473,7 +473,24 @@ interface ItemFacts {
   smartKeys: Set<string>;
 }
 
+/** Items and folder trees are never changed in place, so what was worked out for one stays right. */
+const known = new WeakMap<FolderTree, WeakMap<Item, ItemFacts>>();
+
 function factsOf(item: Item, tree: FolderTree): ItemFacts {
+  let inTree = known.get(tree);
+  if (!inTree) {
+    inTree = new WeakMap();
+    known.set(tree, inTree);
+  }
+  let facts = inTree.get(item);
+  if (!facts) {
+    facts = workOutFacts(item, tree);
+    inTree.set(item, facts);
+  }
+  return facts;
+}
+
+function workOutFacts(item: Item, tree: FolderTree): ItemFacts {
   const smartKeys = new Set<string>();
   const folderNames: string[] = [];
   for (const id of item.folderIds) {
