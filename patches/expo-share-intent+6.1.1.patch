@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
-index 0153c89..5f487cd 100644
+index 0153c89..f83f2d2 100644
 --- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
 +++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
 @@ -15,6 +15,7 @@ import android.content.Context
@@ -26,7 +26,7 @@ index 0153c89..5f487cd 100644
  
  
  class ExpoShareIntentModule : Module() {
-@@ -44,73 +49,122 @@ class ExpoShareIntentModule : Module() {
+@@ -44,74 +49,125 @@ class ExpoShareIntentModule : Module() {
      companion object {
          private var instance: ExpoShareIntentModule? = null
  
@@ -162,6 +162,7 @@ index 0153c89..5f487cd 100644
              )
          }
  
+-        fun handleShareIntent(intent: Intent) {
 +        /**
 +         * Copies a shared file into our cache under a name of our own: two files called "image.jpg" don't overwrite each
 +         * other, and a name like "../x" can't point at anything else of Adukku's. Null when it can't be read.
@@ -191,13 +192,20 @@ index 0153c89..5f487cd 100644
 +            false
 +        }
 +
-         fun handleShareIntent(intent: Intent) {
++        /** Hands a share to JavaScript. False when there is nothing (left) to do with it. */
++        fun handleShareIntent(share: ExpoShareIntentSingleton.Share): Boolean {
++            val intent = share.intent
              val activity = instance?.currentActivity
              if (activity != null && !activity.isTaskRoot) {
-@@ -122,40 +176,38 @@ class ExpoShareIntentModule : Module() {
-                 return
+                 val newIntent = Intent(intent).apply {
+@@ -119,44 +175,46 @@ class ExpoShareIntentModule : Module() {
+                 }
+                 activity.startActivity(newIntent)
+                 activity.finish()
+-                return
++                return false
              }
-             if (intent.type == null) return
+-            if (intent.type == null) return
 -            if (intent.type!!.startsWith("text/plain")) {
 -                // text / urls
 -                if (intent.action == Intent.ACTION_SEND) {
@@ -218,16 +226,18 @@ index 0153c89..5f487cd 100644
 +                Intent.ACTION_SEND -> listOfNotNull(intent.parcelable<Uri>(Intent.EXTRA_STREAM))
 +                Intent.ACTION_SEND_MULTIPLE -> intent.parcelableArrayList<Uri>(Intent.EXTRA_STREAM)?.filterNotNull() ?: emptyList()
 +                Intent.ACTION_VIEW -> {
-+                    if (intent.type!!.startsWith("text/plain")) notifyShareIntent(mapOf( "text" to intent.dataString, "type" to "text"))
-+                    return
++                    if (intent.type?.startsWith("text/plain") != true) return false
++                    notifyShareIntent(mapOf("id" to share.id, "text" to intent.dataString, "type" to "text"))
++                    return true
                  }
-+                else -> return
++                else -> return false
 +            }
 +            // Text with bold or colours in it is a CharSequence, not a String.
 +            val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
 +            val subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()
 +            if (uris.isNotEmpty()) {
 +                notifyShareIntent(mapOf(
++                    "id" to share.id,
 +                    "files" to uris.map { getFileInfo(it, intent.type) },
 +                    "type" to "file",
 +                    "text" to text,
@@ -235,6 +245,7 @@ index 0153c89..5f487cd 100644
 +                ))
 +            } else if (!text.isNullOrBlank()) {
 +                notifyShareIntent(mapOf(
++                    "id" to share.id,
 +                    "text" to text,
 +                    "type" to "text",
 +                    "meta" to mapOf(
@@ -262,10 +273,13 @@ index 0153c89..5f487cd 100644
 -                    notifyError("Invalid action for file sharing: " + intent.action)
 -                }
 +                notifyError("nothing to read in it: " + intent.action)
++                return false
              }
++            return true
          }
  
-@@ -179,17 +231,16 @@ class ExpoShareIntentModule : Module() {
+         /*
+@@ -179,17 +237,25 @@ class ExpoShareIntentModule : Module() {
  
          Events("onChange", "onStateChange", "onError")
  
@@ -279,17 +293,27 @@ index 0153c89..5f487cd 100644
 +            // Every share that is waiting, oldest first. Copying a long video takes a while, so neither on the screen's
 +            // thread nor on the one all modules share.
 +            withContext(Dispatchers.IO) {
-+                while (true) handleShareIntent(ExpoShareIntentSingleton.take() ?: break)
++                while (true) {
++                    val share = ExpoShareIntentSingleton.take() ?: break
++                    val handedOver = try {
++                        handleShareIntent(share)
++                    } catch (e: Exception) {
++                        notifyError("couldn't be read: ${e.javaClass.simpleName}")
++                        false
++                    }
++                    if (!handedOver) ExpoShareIntentSingleton.done(share.id)
++                }
              }
          }
  
-         Function("clearShareIntent") { _: String ->
+-        Function("clearShareIntent") { _: String ->
 -            ExpoShareIntentSingleton.intent = null
-+            ExpoShareIntentSingleton.clear()
++        Function("clearShareIntent") { id: String ->
++            ExpoShareIntentSingleton.done(id)
          }
  
          Function("hasShareIntent") { _: String ->
-@@ -197,7 +248,8 @@ class ExpoShareIntentModule : Module() {
+@@ -197,7 +263,8 @@ class ExpoShareIntentModule : Module() {
          }
  
          OnNewIntent {
@@ -300,10 +324,10 @@ index 0153c89..5f487cd 100644
  
          OnCreate {
 diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
-index db573ec..6f6bda2 100644
+index db573ec..fdcf802 100644
 --- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
 +++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
-@@ -13,10 +13,17 @@ import expo.modules.core.interfaces.ReactActivityLifecycleListener
+@@ -13,10 +13,18 @@ import expo.modules.core.interfaces.ReactActivityLifecycleListener
  class ExpoShareIntentReactActivityLifecycleListener(activityContext: Context) : ReactActivityLifecycleListener {
  
      override fun onCreate(activity: Activity?, savedInstanceState: Bundle?) {
@@ -312,11 +336,12 @@ index db573ec..6f6bda2 100644
 -            ExpoShareIntentSingleton.intent = activity?.intent
 -            ExpoShareIntentSingleton.isPending = true
 -        }
-+        // Android hands an old share over again when the app is reopened from the recent apps, or after it was closed to
-+        // free memory. That one has been saved already.
-+        val intent = activity?.intent ?: return
-+        val old = savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
-+        if (!old) ExpoShareIntentSingleton.hold(intent)
++        // Left with Back or "Done" and opened again from the recent apps, Android hands the same share over once more.
++        // (Closed by Android to free memory: MainActivity has taken the old one away already. `savedInstanceState` is
++        // always null here, because Expo's MainActivity passes nothing on.)
++        val intent = activity?.intent
++        val old = intent != null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
++        ExpoShareIntentSingleton.opened(if (old) null else intent)
 +    }
 +
 +    // Also when Android had closed the app in the background and starts it again for this share: JavaScript isn't running
@@ -328,32 +353,129 @@ index db573ec..6f6bda2 100644
  }
 \ No newline at end of file
 diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
-index 7f93abe..a237464 100644
+index 7f93abe..8cfb6dd 100644
 --- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
 +++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
-@@ -9,7 +9,22 @@ object ExpoShareIntentSingleton : SingletonModule {
+@@ -1,15 +1,119 @@
+ package expo.modules.shareintent
+ 
+ import android.content.Intent
++import android.os.Build
++import android.os.Bundle
++import android.os.Parcel
+ import expo.modules.core.interfaces.SingletonModule
++import java.util.UUID
+ 
++/**
++ * Every share, until Adukku has saved it. Android closes apps to free memory, also while a share waits for the vault to
++ * be unlocked. Those go into the window's saved state (`keep`), which Android holds in memory and never on the disk, and
++ * come back when Adukku is opened again (`restore`). MainActivity calls both: see plugins/withReopened.js.
++ */
+ object ExpoShareIntentSingleton : SingletonModule {
+ 
+   override fun getName(): String {
      return "ExpoShareIntent"
    }
  
 -  // members to store the initial launch intent
 -  var intent: Intent? = null
 -  var isPending: Boolean = false
++  class Share(val intent: Intent) {
++    val id: String = UUID.randomUUID().toString()
++  }
++
++  private const val KEPT = "adukku.shares"
++
++  /** Android can't hold much more than this, and closes an app that tries. */
++  private const val MAX_KEPT_BYTES = 200 * 1024
++
++  private val READ_BY_US = setOf(Intent.EXTRA_TEXT, Intent.EXTRA_SUBJECT, Intent.EXTRA_TITLE, Intent.EXTRA_STREAM)
++
 +  /** Shares JavaScript hasn't asked for yet, oldest first. */
-+  private val waiting = ArrayDeque<Intent>()
++  private val waiting = ArrayDeque<Share>()
++
++  /** Shares JavaScript has, but hasn't saved yet. */
++  private val unsaved = mutableListOf<Share>()
++
++  /** A window was open in this run of the app already: every share is still in the two lists above. */
++  private var running = false
 +
 +  val isPending: Boolean
 +    @Synchronized get() = waiting.isNotEmpty()
 +
++  /** A window opens. `intent`: what it was opened with, or null when that was dealt with before. */
 +  @Synchronized
-+  fun hold(intent: Intent) {
-+    if (intent.type != null) waiting.addLast(intent)
++  fun opened(intent: Intent?) {
++    running = true
++    if (intent != null) hold(intent)
 +  }
 +
 +  @Synchronized
-+  fun take(): Intent? = waiting.removeFirstOrNull()
++  fun hold(intent: Intent) {
++    if (intent.type != null && hasContent(intent)) waiting.addLast(Share(intent))
++  }
 +
 +  @Synchronized
-+  fun clear() {
-+    waiting.clear()
++  fun take(): Share? = waiting.removeFirstOrNull()?.also { unsaved.add(it) }
++
++  /** Saved, turned down, or nothing readable in it. */
++  @Synchronized
++  fun done(id: String) {
++    unsaved.removeAll { it.id == id }
++  }
++
++  @Synchronized
++  fun keep(state: Bundle) {
++    var room = MAX_KEPT_BYTES
++    val kept = ArrayList<Intent>()
++    for (share in unsaved + waiting) {
++      try {
++        val intent = withoutTheRest(share.intent)
++        val size = sizeOf(intent)
++        if (size > room) continue
++        room -= size
++        kept.add(intent)
++      } catch (e: RuntimeException) {
++        // Something in it that only the other app can read.
++      }
++    }
++    if (kept.isNotEmpty()) state.putParcelableArrayList(KEPT, kept)
++  }
++
++  @Synchronized
++  fun restore(state: Bundle) {
++    if (running) return
++    val kept = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++      state.getParcelableArrayList(KEPT, Intent::class.java)
++    } else {
++      @Suppress("DEPRECATION") state.getParcelableArrayList<Intent>(KEPT)
++    }
++    kept?.forEach { hold(it) }
++  }
++
++  /**
++   * After the phone was switched off and on, Android opens an app from the recent apps with the share it was first opened
++   * with, but nothing is in it any more.
++   */
++  private fun hasContent(intent: Intent): Boolean = intent.data != null || try {
++    intent.extras?.isEmpty == false
++  } catch (e: RuntimeException) {
++    true
++  }
++
++  /** Other apps add previews and classes of their own, which we never read. */
++  private fun withoutTheRest(share: Intent): Intent = Intent(share).apply {
++    clipData = null
++    extras?.keySet()?.filterNot { it in READ_BY_US }?.forEach { removeExtra(it) }
++  }
++
++  private fun sizeOf(intent: Intent): Int {
++    val parcel = Parcel.obtain()
++    try {
++      intent.writeToParcel(parcel, 0)
++      return parcel.dataSize()
++    } finally {
++      parcel.recycle()
++    }
 +  }
  }

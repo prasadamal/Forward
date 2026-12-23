@@ -66,6 +66,7 @@ import { buildTree, uniqueChildName } from '../folders/tree';
 import { folderColor } from '../constants/palette';
 import { withAutoLockSuspended } from '../security/autoLock';
 import { clearPendingSecret } from '../security/clipboard';
+import { shareDone } from '../share/shareDone';
 import { clearThumbCache } from './thumbs';
 import { normalizePhrase } from '../organizer/text';
 import { scanFiles } from '../import/detect';
@@ -500,6 +501,7 @@ export const useVault = create<VaultStore>((set, get) => {
         Alert.alert('Couldn’t erase everything', 'Close Adukku completely, open it again and try once more.');
         return;
       }
+      get().pendingShares.forEach(share => shareDone(share.id));
       set({ ...NOTHING, status: 'setup', settings: DEFAULT_SETTINGS, keyringState: null, pendingShares: [], notice: null });
     },
 
@@ -855,6 +857,7 @@ export const useVault = create<VaultStore>((set, get) => {
     processShare: async share => {
       const deps = ingestDeps(get);
       const outcomes = await ingestShare(share, deps);
+      shareDone(share.id);
       await get().reload();
       for (const o of outcomes) {
         if (o.status === 'saved' && o.type === 'link') get().enrich(o.itemId);

@@ -6,7 +6,7 @@ name: Device check (Android emulator)
 # Free for public repositories; no Expo build minutes. This APK is only for the test and is not published.
 on:
   push:
-    branches: [main, claude/zealous-brahmagupta-8dxz1z]
+    branches: [main, claude/nifty-cray-fq820z]
     paths-ignore: ['**.md', 'docs/**', 'store/**', 'PROMPT_ME.txt']
   workflow_dispatch:
 

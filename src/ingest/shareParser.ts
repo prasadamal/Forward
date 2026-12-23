@@ -109,6 +109,11 @@ function parseFile(raw: unknown): IncomingFile | null {
   };
 }
 
+/** Android gives every share a name, to be told which ones are saved (see src/share/shareDone). */
+export function nativeShareId(value: unknown): string | undefined {
+  return str(parseMaybeJson(value)?.id);
+}
+
 export function parseNativeShare(value: unknown, id: string, now: number = Date.now()): IncomingShare | null {
   const raw = parseMaybeJson(value);
   if (!raw) return null;

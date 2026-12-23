@@ -56,7 +56,9 @@ Face ID / fingerprint (optional) ──► Keychain/Keystore item               
   out of the vault once you save or discard it.
 - **Sharing in while locked.** Something shared from another app while the vault is locked waits
   in memory until you unlock ("1 item is waiting" on the lock screen). If Android closes Adukku
-  before that, it is not kept: share it again.
+  before that, Android itself holds the share in memory with the app's window, never on disk, and
+  hands it back when Adukku is opened again. Closing Adukku yourself or restarting the phone ends
+  that, and so does a very long text (about 200 KB): share it again.
 - **Wrong passcodes.** Five tries, then waits of 30 s, 1 min, 5 min, 15 min and 1 h. The
   counter lives in secure storage, so restarting the app doesn't reset it.
 - **Secrets.** Card numbers, CVVs, PINs, passwords and secure notes live in a separate

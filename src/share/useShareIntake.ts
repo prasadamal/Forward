@@ -2,17 +2,18 @@ import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useLinkingURL } from 'expo-linking';
 import { getScheme, getShareExtensionKey, ShareIntentModule } from 'expo-share-intent';
-import { parseNativeShare, shareSignature } from '../ingest/shareParser';
+import { nativeShareId, parseNativeShare, shareSignature } from '../ingest/shareParser';
 import { IncomingShare } from '../types';
 import { newId } from '../utils/ids';
+import { shareDone } from './shareDone';
 
 /**
  * Receives content forwarded from other apps via the system share sheet.
  *
  * iPhone: the share extension saves the payload to the App Group and opens
  * forward://dataUrl=…; we ask the native module to read it, then clear it there.
- * Android: the native module keeps every share until we ask, also one that came
- * before JavaScript was running (see patches/expo-share-intent).
+ * Android: the native module keeps every share until we say it is saved, also one
+ * that came before JavaScript was running (see shareDone, patches/expo-share-intent).
  *
  * Each payload is handed to `onShare` once. `onUnreadable` says that something
  * was shared but there was nothing in it we could read.
@@ -27,7 +28,8 @@ export function useShareIntake(onShare: (share: IncomingShare) => void, onUnread
     const mod = ShareIntentModule;
     if (!mod) return;
     const changeSub = mod.addListener('onChange', event => {
-      const share = parseNativeShare(event.value, newId());
+      const id = nativeShareId(event.value) ?? newId();
+      const share = parseNativeShare(event.value, id);
       if (Platform.OS === 'ios') {
         try {
           void mod.clearShareIntent(getShareExtensionKey({}));
@@ -35,12 +37,15 @@ export function useShareIntake(onShare: (share: IncomingShare) => void, onUnread
           // ignore
         }
       }
-      if (!share) return latest.current.onUnreadable();
+      if (!share) {
+        shareDone(id);
+        return latest.current.onUnreadable();
+      }
       // Native code can emit the same payload twice (link + app-active refresh).
       const sig = shareSignature(share);
       const now = Date.now();
       recent.current = recent.current.filter(r => now - r.at < 10_000);
-      if (recent.current.some(r => r.sig === sig)) return;
+      if (recent.current.some(r => r.sig === sig)) return shareDone(id);
       recent.current.push({ sig, at: now });
       latest.current.onShare({ ...share, origin: 'share' });
     });

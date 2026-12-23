@@ -24,6 +24,7 @@ import { canReadPictures, recognizePicture } from '../recognize/reader';
 import { AnyRecognition } from '../recognize/everything';
 import { readMessages } from '../money/messages';
 import { whenSaved } from '../web/saveState';
+import { shareDone } from '../share/shareDone';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'Forwarded'>;
@@ -206,6 +207,7 @@ export default function ForwardedScreen() {
             text: 'Add to Money',
             onPress: () => {
               takeShare(share.id);
+              shareDone(share.id);
               nav.replace('MoneyPaste', { text: sharedText });
             },
           },
@@ -227,6 +229,7 @@ export default function ForwardedScreen() {
             text: 'Import',
             onPress: () => {
               takeShare(share.id);
+              shareDone(share.id);
               nav.replace('Import', { shared: { uri: file.uri, name: file.name } });
             },
           },
