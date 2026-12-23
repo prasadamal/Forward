@@ -1,0 +1,213 @@
+diff --git a/app.json b/app.json
+index 4bcb9dc..e23e453 100644
+--- a/app.json
++++ b/app.json
+@@ -133,7 +133,8 @@
+         }
+       ],
+       "./plugins/withReleaseSigning",
+-      "./plugins/withBackButton"
++      "./plugins/withBackButton",
++      "./plugins/withReopened"
+     ],
+     "extra": {
+       "privacyPolicyUrl": "https://ariyoo.app/legal/adukku/privacy/",
+diff --git a/plugins/withReopened.js b/plugins/withReopened.js
+new file mode 100644
+index 0000000..5dfc85b
+--- /dev/null
++++ b/plugins/withReopened.js
+@@ -0,0 +1,54 @@
++const { withMainActivity } = require('expo/config-plugins');
++
++/**
++ * Android closes apps in the background to free memory. Opening one again, it hands over whatever the app was first
++ * opened with once more: the same share, link or reminder. Adukku saved that share a second time, or opened a page
++ * nobody had asked for. Android does say that the app is being reopened, but Expo's start class passes that on to nobody
++ * (`super.onCreate(null)`).
++ *
++ * So here, before anything else looks at it: a reopened Adukku forgets the old share, link or reminder, and gets back the
++ * shares that weren't saved yet (the vault was locked). See ExpoShareIntentSingleton in patches/expo-share-intent.
++ */
++const MARK = '// adukku-reopened';
++
++const IMPORTS = [
++  [/^import android\.os\.Build\n/m, 'import android.content.Intent\n'],
++  [/^import expo\.modules\.ReactActivityDelegateWrapper\n/m, 'import expo.modules.shareintent.ExpoShareIntentSingleton\n'],
++];
++
++const KEEP = `
++  ${MARK}: see plugins/withReopened.js
++  override fun onSaveInstanceState(outState: Bundle) {
++    super.onSaveInstanceState(outState)
++    ExpoShareIntentSingleton.keep(outState)
++  }
++`;
++
++const REOPENED = `if (savedInstanceState != null) {
++      intent = Intent(Intent.ACTION_MAIN)
++      ExpoShareIntentSingleton.restore(savedInstanceState)
++    }
++    `;
++
++function addReopened(kotlin) {
++  if (kotlin.includes(MARK)) return kotlin;
++  const steps = [
++    ...IMPORTS.map(([where, line]) => ['the imports', where, m => (kotlin.includes(line) ? m : m + line)]),
++    ['the class', /class MainActivity : ReactActivity\(\) \{\n/, m => m + KEEP.slice(1) + '\n'],
++    ['onCreate', /super\.onCreate\((?:null|savedInstanceState)\)/, m => REOPENED + m],
++  ];
++  return steps.reduce((text, [what, where, change]) => {
++    if (!where.test(text)) throw new Error(`withReopened: ${what} not found in MainActivity.kt`);
++    return text.replace(where, change);
++  }, kotlin);
++}
++
++module.exports = function withReopened(config) {
++  return withMainActivity(config, cfg => {
++    if (cfg.modResults.language !== 'kt') throw new Error('withReopened: MainActivity is not a Kotlin file');
++    cfg.modResults.contents = addReopened(cfg.modResults.contents);
++    return cfg;
++  });
++};
++
++module.exports.addReopened = addReopened;
+diff --git a/src/ingest/shareParser.ts b/src/ingest/shareParser.ts
+index ce43caa..3c543de 100644
+--- a/src/ingest/shareParser.ts
++++ b/src/ingest/shareParser.ts
+@@ -109,6 +109,11 @@ function parseFile(raw: unknown): IncomingFile | null {
+   };
+ }
+ 
++/** Android gives every share a name, to be told which ones are saved (see src/share/shareDone). */
++export function nativeShareId(value: unknown): string | undefined {
++  return str(parseMaybeJson(value)?.id);
++}
++
+ export function parseNativeShare(value: unknown, id: string, now: number = Date.now()): IncomingShare | null {
+   const raw = parseMaybeJson(value);
+   if (!raw) return null;
+diff --git a/src/screens/ForwardedScreen.tsx b/src/screens/ForwardedScreen.tsx
+index ef6e23b..558e355 100644
+--- a/src/screens/ForwardedScreen.tsx
++++ b/src/screens/ForwardedScreen.tsx
+@@ -206,6 +206,7 @@ export default function ForwardedScreen() {
+             text: 'Add to Money',
+             onPress: () => {
+               takeShare(share.id);
++              shareDone(share.id);
+               nav.replace('MoneyPaste', { text: sharedText });
+             },
+           },
+@@ -227,6 +228,7 @@ export default function ForwardedScreen() {
+             text: 'Import',
+             onPress: () => {
+               takeShare(share.id);
++              shareDone(share.id);
+               nav.replace('Import', { shared: { uri: file.uri, name: file.name } });
+             },
+           },
+diff --git a/src/share/shareDone.ts b/src/share/shareDone.ts
+new file mode 100644
+index 0000000..9ac57c2
+--- /dev/null
++++ b/src/share/shareDone.ts
+@@ -0,0 +1,15 @@
++import { Platform } from 'react-native';
++import { ShareIntentModule } from 'expo-share-intent';
++
++/**
++ * Android can close Adukku at any time, also while a share is waiting for the vault to be unlocked. The native module
++ * keeps each one, and brings it back on the next start, until it hears that the share is saved or was turned down.
++ */
++export function shareDone(id: string): void {
++  if (Platform.OS !== 'android') return;
++  try {
++    void ShareIntentModule?.clearShareIntent(id);
++  } catch {
++    // The worst that can happen: it is offered once more.
++  }
++}
+diff --git a/src/share/shareDone.web.ts b/src/share/shareDone.web.ts
+new file mode 100644
+index 0000000..2427e84
+--- /dev/null
++++ b/src/share/shareDone.web.ts
+@@ -0,0 +1,2 @@
++/** Web version: the browser hands a share over once and keeps nothing. */
++export function shareDone(_id: string): void {}
+diff --git a/src/share/useShareIntake.ts b/src/share/useShareIntake.ts
+index 74820c8..7d01388 100644
+--- a/src/share/useShareIntake.ts
++++ b/src/share/useShareIntake.ts
+@@ -2,17 +2,18 @@ import { useEffect, useRef } from 'react';
+ import { AppState, Platform } from 'react-native';
+ import { useLinkingURL } from 'expo-linking';
+ import { getScheme, getShareExtensionKey, ShareIntentModule } from 'expo-share-intent';
+-import { parseNativeShare, shareSignature } from '../ingest/shareParser';
++import { nativeShareId, parseNativeShare, shareSignature } from '../ingest/shareParser';
+ import { IncomingShare } from '../types';
+ import { newId } from '../utils/ids';
++import { shareDone } from './shareDone';
+ 
+ /**
+  * Receives content forwarded from other apps via the system share sheet.
+  *
+  * iPhone: the share extension saves the payload to the App Group and opens
+  * forward://dataUrl=…; we ask the native module to read it, then clear it there.
+- * Android: the native module keeps every share until we ask, also one that came
+- * before JavaScript was running (see patches/expo-share-intent).
++ * Android: the native module keeps every share until we say it is saved, also one
++ * that came before JavaScript was running (see shareDone, patches/expo-share-intent).
+  *
+  * Each payload is handed to `onShare` once. `onUnreadable` says that something
+  * was shared but there was nothing in it we could read.
+@@ -27,7 +28,8 @@ export function useShareIntake(onShare: (share: IncomingShare) => void, onUnread
+     const mod = ShareIntentModule;
+     if (!mod) return;
+     const changeSub = mod.addListener('onChange', event => {
+-      const share = parseNativeShare(event.value, newId());
++      const id = nativeShareId(event.value) ?? newId();
++      const share = parseNativeShare(event.value, id);
+       if (Platform.OS === 'ios') {
+         try {
+           void mod.clearShareIntent(getShareExtensionKey({}));
+@@ -35,12 +37,15 @@ export function useShareIntake(onShare: (share: IncomingShare) => void, onUnread
+           // ignore
+         }
+       }
+-      if (!share) return latest.current.onUnreadable();
++      if (!share) {
++        shareDone(id);
++        return latest.current.onUnreadable();
++      }
+       // Native code can emit the same payload twice (link + app-active refresh).
+       const sig = shareSignature(share);
+       const now = Date.now();
+       recent.current = recent.current.filter(r => now - r.at < 10_000);
+-      if (recent.current.some(r => r.sig === sig)) return;
++      if (recent.current.some(r => r.sig === sig)) return shareDone(id);
+       recent.current.push({ sig, at: now });
+       latest.current.onShare({ ...share, origin: 'share' });
+     });
+diff --git a/src/store/vault.ts b/src/store/vault.ts
+index 1291ae2..891e2d4 100644
+--- a/src/store/vault.ts
++++ b/src/store/vault.ts
+@@ -500,6 +500,7 @@ export const useVault = create<VaultStore>((set, get) => {
+         Alert.alert('Couldn’t erase everything', 'Close Adukku completely, open it again and try once more.');
+         return;
+       }
++      get().pendingShares.forEach(share => shareDone(share.id));
+       set({ ...NOTHING, status: 'setup', settings: DEFAULT_SETTINGS, keyringState: null, pendingShares: [], notice: null });
+     },
+ 
+@@ -855,6 +856,7 @@ export const useVault = create<VaultStore>((set, get) => {
+     processShare: async share => {
+       const deps = ingestDeps(get);
+       const outcomes = await ingestShare(share, deps);
++      shareDone(share.id);
+       await get().reload();
+       for (const o of outcomes) {
+         if (o.status === 'saved' && o.type === 'link') get().enrich(o.itemId);
