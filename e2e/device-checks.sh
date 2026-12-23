@@ -177,8 +177,9 @@ if flow "A note, half-written" 21-half-written.yaml && closed; then
   flow "Closed by Android in the middle of a note: after unlocking it is open again, and saves" 22-half-written-again.yaml
 fi
 
-# Opened the way people open it, from its icon. Android then keeps the app in memory when it is left with Back or
-# "Done"; opened by another app, or by "am start", it doesn't. Everything must work then too.
+# Opened the way people open it, from its icon. Android then keeps the app's window when it is left with Back. Opened by
+# another app, or by "am start", it closes the window, and the vault is locked. After a share into an app opened from its
+# icon, "Done" keeps the window on Android 14 and closes it on Android 16. Everything must work either way.
 icon() {
   local at="" try
   for try in 1 2 3; do
@@ -215,12 +216,13 @@ if icon && flow "Opened from its icon" 15-unlock-only.yaml; then
   SHARED="Second of two" flow "Two things shared in a row: the second is saved too" 18-shared-saved.yaml
   flow "Done goes back to the other app again" 19-shared-done.yaml
   if icon; then
-    shows "Opened again: the first page, not the last thing shared" "What are you looking for"
+    flow "Opened again: the first page, not the last thing shared" 23-opened-again.yaml
     # Android 16: Back must still go back one page after the app was left with it.
     adb shell input keyevent KEYCODE_BACK; sleep 3
     if icon; then
       link
-      flow "Left with the Back button and opened again: Back still goes back one page" 17-search-link-again.yaml
+      flow "Left with the Back button and opened again: a search link opens the search" 16-search-link.yaml &&
+        flow "Left with the Back button and opened again: Back still goes back one page" 17-search-link-again.yaml
     fi
   fi
   printf 'Tea, jaggery and rice, device test\n' > "$OUT/list.txt"
