@@ -15,4 +15,10 @@ name: A text box in a panel (monthly budget)
 - extendedWaitUntil:
     visible: "Monthly budget"
     timeout: 15000
+# The box opens ready to type in.
+- extendedWaitUntil:
+    visible:
+      text: "Amount.*"
+      focused: true
+    timeout: 15000
 - inputText: "40000"

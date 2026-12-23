@@ -19,6 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { radius, space, type, useTheme } from '../theme';
 import { WEB_TOP_ROOM } from '../platform/appWidth';
+import { useOpenFocused } from './useOpenFocused';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -410,6 +411,7 @@ export function TextField({
 }) {
   const { c } = useTheme();
   const [hidden, setHidden] = useState(true);
+  const focus = useOpenFocused(props.autoFocus);
   return (
     <View style={[{ marginBottom: space.lg }, style as StyleProp<ViewStyle>]}>
       {label ? (
@@ -428,6 +430,7 @@ export function TextField({
           placeholderTextColor={c.textMuted}
           accessibilityLabel={label}
           {...props}
+          {...focus}
           secureTextEntry={secure ? hidden : props.secureTextEntry}
           style={[
             styles.input,
@@ -478,6 +481,7 @@ export function SearchField({
   editable?: boolean;
 }) {
   const { c } = useTheme();
+  const focus = useOpenFocused(autoFocus);
   return (
     <View style={[styles.search, { backgroundColor: c.surfaceAlt, borderColor: c.surfaceAlt }]}>
       <Ionicons name="search" size={17} color={c.textMuted} />
@@ -486,7 +490,7 @@ export function SearchField({
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={c.textMuted}
-        autoFocus={autoFocus}
+        {...focus}
         onFocus={onFocus}
         editable={editable}
         returnKeyType="search"
